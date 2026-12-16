@@ -4,6 +4,10 @@ Version format: **`Ver.X-Y-Z`** (`X` = Major update, `Y` = Minor feature update,
 
 ---
 
+## Ver.1-0-1 (2026-12-16) — Patch Fix
+- **App Icon Halo Fix**: Replaced the placeholder floral halo in the PWA App Icon with Sakurai Miyo's exact authentic halo silhouette extracted cleanly from `Miyo.glb` (`CH0317_Halo`), rendered as seamless glowing fluorescent-green vector contours behind the 45°-angled Italian Vetterli rifle on a pink background.
+- **GitHub Pages Auto-Deploy**: Added automated GitHub Pages deployment workflow and PWA visibility update checks.
+
 ## Ver.1-0-0 (2026-12-16) — Major Update
 - **Character Upgrade System**: Added persistent progression for Sakurai Miyo with Skill Points awarded per stage result (`Defeat: 0`, `Mediocre: 1`, `Great Victory: 2`). Added 9 upgradeable stats (HP, Attack, Crit Rate, Crit Damage, Speed, Evasion, Defense, Max Ammo [5–9], Max Range [30–70]).
 - **AI Enemy Combatant (Sunaookami Shiroko)**: Replaced firing-range targets with AI-controlled `Shiroko.glb` using the exact same GLB action/cover/reload state machine and full combat stats (HP 100, ATK 20, Crit 20%/200%, Evasion 40%, Defense 20%, Ammo 30, Range 20).

@@ -2,27 +2,38 @@
   <defs>
     <!-- Soft Sakura Pink Background Gradient -->
     <radialGradient id="pinkBg" cx="50%" cy="46%" r="68%">
-      <stop offset="0%" stop-color="#ffd1e1" />
-      <stop offset="55%" stop-color="#f9a3c1" />
-      <stop offset="100%" stop-color="#e5729c" />
+      <stop offset="0%" stop-color="#ffd4e3" />
+      <stop offset="55%" stop-color="#f89fbe" />
+      <stop offset="100%" stop-color="#e36d98" />
     </radialGradient>
 
-    <!-- Fluorescent Neon Green Halo Glow -->
-    <filter id="haloGlow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur in="SourceGraphic" stdDeviation="10" result="blur1" />
-      <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="blur2" />
+    <!-- Fluorescent Lime-Mint Green Halo Fill Gradient -->
+    <radialGradient id="haloFill" cx="50%" cy="46%" r="54%">
+      <stop offset="0%" stop-color="#ecffc4" />
+      <stop offset="58%" stop-color="#c3ff8a" />
+      <stop offset="100%" stop-color="#84f777" />
+    </radialGradient>
+
+    <!-- Fluorescent Neon Green Halo Glow (SVG 1.1 compatible) -->
+    <filter id="haloGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="9" result="blur1" />
+      <feFlood flood-color="#5dff7a" flood-opacity="0.88" result="glowColor" />
+      <feComposite in="glowColor" in2="blur1" operator="in" result="softGlow" />
+      <feGaussianBlur in="SourceAlpha" stdDeviation="3" result="blur2" />
+      <feFlood flood-color="#f0ffd6" flood-opacity="0.92" result="innerGlowColor" />
+      <feComposite in="innerGlowColor" in2="blur2" operator="in" result="tightGlow" />
       <feMerge>
-        <feMergeNode in="blur1" />
-        <feMergeNode in="blur2" />
+        <feMergeNode in="softGlow" />
+        <feMergeNode in="tightGlow" />
         <feMergeNode in="SourceGraphic" />
       </feMerge>
     </filter>
 
-    <!-- Drop Shadow for Vetterli Rifle (SVG 1.1 compatible for Inkscape & all browsers) -->
+    <!-- Drop Shadow for Vetterli Rifle (SVG 1.1 compatible) -->
     <filter id="rifleShadow" x="-18%" y="-18%" width="136%" height="136%">
       <feGaussianBlur in="SourceAlpha" stdDeviation="7" result="blur" />
       <feOffset in="blur" dx="0" dy="8" result="offsetBlur" />
-      <feFlood flood-color="#4d142c" flood-opacity="0.5" result="shadowColor" />
+      <feFlood flood-color="#4d142c" flood-opacity="0.52" result="shadowColor" />
       <feComposite in="shadowColor" in2="offsetBlur" operator="in" result="coloredShadow" />
       <feMerge>
         <feMergeNode in="coloredShadow" />
@@ -54,43 +65,15 @@
 
   <!-- 1. Pink Background -->
   <rect width="512" height="512" rx="108" fill="url(#pinkBg)" />
-  <rect x="14" y="14" width="484" height="484" rx="96" fill="none" stroke="#ffffff" stroke-opacity="0.32" stroke-width="4" />
+  <rect x="14" y="14" width="484" height="484" rx="96" fill="none" stroke="#ffffff" stroke-opacity="0.34" stroke-width="4" />
 
-  <!-- 2. Centered Fluorescent Green Floral Petal Halo (Sakurai Miyo) -->
-  <g transform="translate(256, 256)" filter="url(#haloGlow)">
-    <!-- Outer luminous thin halo ring -->
-    <circle r="158" fill="none" stroke="#39ff9c" stroke-width="11" stroke-opacity="0.92" />
-    <circle r="158" fill="none" stroke="#d8ffee" stroke-width="3.5" />
-
-    <!-- Inner geometric floral ring -->
-    <circle r="102" fill="none" stroke="#4dffad" stroke-width="8" stroke-opacity="0.95" />
-    <circle r="102" fill="none" stroke="#e4fff4" stroke-width="2.5" />
-
-    <!-- 5 Sakura-style Fluorescent Green Petals radiating around the center -->
-    <g stroke="#29ff94" stroke-width="8" stroke-linejoin="round" fill="#6bffba" fill-opacity="0.28">
-      <path d="M 0,-72 C 30,-96 42,-142 18,-178 C 8,-166 0,-158 0,-158 C 0,-158 -8,-166 -18,-178 C -42,-142 -30,-96 0,-72 Z" transform="rotate(0)" />
-      <path d="M 0,-72 C 30,-96 42,-142 18,-178 C 8,-166 0,-158 0,-158 C 0,-158 -8,-166 -18,-178 C -42,-142 -30,-96 0,-72 Z" transform="rotate(72)" />
-      <path d="M 0,-72 C 30,-96 42,-142 18,-178 C 8,-166 0,-158 0,-158 C 0,-158 -8,-166 -18,-178 C -42,-142 -30,-96 0,-72 Z" transform="rotate(144)" />
-      <path d="M 0,-72 C 30,-96 42,-142 18,-178 C 8,-166 0,-158 0,-158 C 0,-158 -8,-166 -18,-178 C -42,-142 -30,-96 0,-72 Z" transform="rotate(216)" />
-      <path d="M 0,-72 C 30,-96 42,-142 18,-178 C 8,-166 0,-158 0,-158 C 0,-158 -8,-166 -18,-178 C -42,-142 -30,-96 0,-72 Z" transform="rotate(288)" />
-    </g>
-
-    <!-- Crisp bright white-green petal highlights -->
-    <g stroke="#e0fff2" stroke-width="2.6" stroke-linejoin="round" fill="none">
-      <path d="M 0,-76 C 24,-98 34,-138 15,-168 C 7,-158 0,-152 0,-152 C 0,-152 -7,-158 -15,-168 C -34,-138 -24,-98 0,-76 Z" transform="rotate(0)" />
-      <path d="M 0,-76 C 24,-98 34,-138 15,-168 C 7,-158 0,-152 0,-152 C 0,-152 -7,-158 -15,-168 C -34,-138 -24,-98 0,-76 Z" transform="rotate(72)" />
-      <path d="M 0,-76 C 24,-98 34,-138 15,-168 C 7,-158 0,-152 0,-152 C 0,-152 -7,-158 -15,-168 C -34,-138 -24,-98 0,-76 Z" transform="rotate(144)" />
-      <path d="M 0,-76 C 24,-98 34,-138 15,-168 C 7,-158 0,-152 0,-152 C 0,-152 -7,-158 -15,-168 C -34,-138 -24,-98 0,-76 Z" transform="rotate(216)" />
-      <path d="M 0,-76 C 24,-98 34,-138 15,-168 C 7,-158 0,-152 0,-152 C 0,-152 -7,-158 -15,-168 C -34,-138 -24,-98 0,-76 Z" transform="rotate(288)" />
-    </g>
-
-    <!-- Small inner petal core -->
-    <circle r="34" fill="none" stroke="#39ff9c" stroke-width="6" />
-    <circle r="14" fill="#d8ffee" />
+  <!-- 2. Exact Sakurai Miyo Fluorescent Green Floral Halo (Seamless Vector Contours) -->
+  <g filter="url(#haloGlow)">
+    <path d="M239.2,391.6L235.2,398.9L227.3,406.1L216.2,409.7L204.1,409.5L191.9,405.3L180.5,398.0L169.8,386.3L161.6,371.3L158.0,354.0L140.7,350.4L125.7,342.3L114.0,331.5L106.7,320.1L102.5,307.9L102.3,295.9L105.9,284.7L113.1,276.8L120.4,272.8L115.6,279.2L111.7,287.3L110.2,296.2L111.0,305.9L114.7,315.9L121.2,324.1L130.9,330.9L144.3,335.6L160.3,337.6L162.8,321.7L170.2,307.1L182.9,296.4L198.7,294.3L211.3,300.7L217.7,313.3L215.6,329.1L204.8,341.8L190.3,349.1L174.4,351.7L176.4,367.7L181.1,381.1L187.9,390.9L196.1,397.4L206.1,401.0L215.8,401.8L224.7,400.3L232.8,396.4Z M175.8,336.2L186.7,334.2L196.1,329.4L201.2,323.3L202.1,317.1L200.1,311.9L194.9,309.9L188.7,310.8L182.6,315.9L177.8,325.3Z M120.4,239.2L113.1,235.2L105.9,227.3L102.3,216.2L102.5,204.1L106.7,191.9L114.0,180.5L125.7,169.8L140.7,161.6L158.0,158.0L161.6,140.7L169.8,125.7L180.5,114.0L191.9,106.7L204.1,102.5L216.2,102.3L227.3,105.9L235.2,113.1L239.2,120.4L232.8,115.6L224.7,111.7L215.8,110.2L206.1,111.0L196.1,114.7L187.9,121.2L181.1,130.9L176.4,144.3L174.4,160.3L190.3,162.8L204.8,170.2L215.6,182.9L217.7,198.7L211.3,211.3L198.7,217.7L182.9,215.6L170.2,204.8L162.8,190.3L160.3,174.4L144.3,176.4L130.9,181.1L121.2,187.9L114.7,196.1L111.0,206.1L110.2,215.8L111.7,224.7L115.6,232.8Z M175.8,175.8L177.8,186.7L182.6,196.1L188.7,201.2L194.9,202.1L200.1,200.1L202.1,194.9L201.2,188.7L196.1,182.6L186.7,177.8Z M272.8,120.4L276.8,113.1L284.7,105.9L295.9,102.3L307.9,102.5L320.1,106.7L331.5,114.0L342.3,125.7L350.4,140.7L354.0,158.0L371.3,161.6L386.3,169.8L398.0,180.5L405.3,191.9L409.5,204.1L409.7,216.2L406.1,227.3L398.9,235.2L391.6,239.2L396.4,232.8L400.3,224.7L401.8,215.8L401.0,206.1L397.4,196.1L390.9,187.9L381.1,181.1L367.7,176.4L351.7,174.4L349.1,190.3L341.8,204.8L329.1,215.6L313.3,217.7L300.7,211.3L294.3,198.7L296.4,182.9L307.1,170.2L321.7,162.8L337.6,160.3L335.6,144.3L330.9,130.9L324.1,121.2L315.9,114.7L305.9,111.0L296.2,110.2L287.3,111.7L279.2,115.6Z M336.2,175.8L325.3,177.8L315.9,182.6L310.8,188.7L309.9,194.9L311.9,200.1L317.1,202.1L323.3,201.2L329.4,196.1L334.2,186.7Z M391.6,272.8L398.9,276.8L406.1,284.7L409.7,295.9L409.5,307.9L405.3,320.1L398.0,331.5L386.3,342.3L371.3,350.4L354.0,354.0L350.4,371.3L342.3,386.3L331.5,398.0L320.1,405.3L307.9,409.5L295.9,409.7L284.7,406.1L276.8,398.9L272.8,391.6L279.2,396.4L287.3,400.3L296.2,401.8L305.9,401.0L315.9,397.4L324.1,390.9L330.9,381.1L335.6,367.7L337.6,351.7L321.7,349.1L307.1,341.8L296.4,329.1L294.3,313.3L300.7,300.7L313.3,294.3L329.1,296.4L341.8,307.1L349.1,321.7L351.7,337.6L367.7,335.6L381.1,330.9L390.9,324.1L397.4,315.9L401.0,305.9L401.8,296.2L400.3,287.3L396.4,279.2Z M336.2,336.2L334.2,325.3L329.4,315.9L323.3,310.8L317.1,309.9L311.9,311.9L309.9,317.1L310.8,323.3L315.9,329.4L325.3,334.2Z M253.7,261.5L251.8,260.2L250.5,258.3L250.1,256.0L250.5,253.7L251.8,251.8L253.7,250.5L256.0,250.1L258.3,250.5L260.2,251.8L261.5,253.7L261.9,256.0L261.5,258.3L260.2,260.2L258.3,261.5L256.0,261.9Z M255.2,263.9L256.0,263.6L256.8,263.9L257.9,266.8L259.9,269.5L262.9,271.2L266.6,271.4L269.9,269.9L271.4,266.6L271.2,262.9L269.5,259.9L266.8,257.9L263.9,256.8L263.6,256.0L263.9,255.2L266.8,254.1L269.5,252.2L271.2,249.1L271.4,245.4L269.9,242.1L266.6,240.6L262.9,240.8L259.9,242.5L257.9,245.2L256.8,248.1L256.0,248.4L255.2,248.1L254.1,245.2L252.2,242.5L249.1,240.8L245.4,240.6L242.1,242.1L240.6,245.4L240.8,249.1L242.5,252.2L245.2,254.1L248.1,255.2L248.4,256.0L248.1,256.8L245.2,257.9L242.5,259.9L240.8,262.9L240.6,266.6L242.1,269.9L245.4,271.4L249.1,271.2L252.2,269.5L254.1,266.8Z M256.0,278.4L255.4,278.8L255.1,287.3L250.0,294.8L242.5,299.8L233.6,301.6L224.7,299.8L217.2,294.8L212.2,287.3L210.4,278.4L212.2,269.5L217.2,262.0L224.7,256.9L233.2,256.6L233.6,256.0L233.2,255.4L224.7,255.1L217.2,250.0L212.2,242.5L210.4,233.6L212.2,224.7L217.2,217.2L224.7,212.2L233.6,210.4L242.5,212.2L250.0,217.2L255.1,224.7L255.4,233.2L256.0,233.6L256.6,233.2L256.9,224.7L262.0,217.2L269.5,212.2L278.4,210.4L287.3,212.2L294.8,217.2L299.8,224.7L301.6,233.6L299.8,242.5L294.8,250.0L287.3,255.1L278.8,255.4L278.4,256.0L278.8,256.6L287.3,256.9L294.8,262.0L299.8,269.5L301.6,278.4L299.8,287.3L294.8,294.8L287.3,299.8L278.4,301.6L269.5,299.8L262.0,294.8L256.9,287.3L256.6,278.8Z M65.4,248.6L71.7,243.1L80.1,241.6L89.0,243.6L109.4,256.0L89.0,268.4L80.1,270.4L71.7,268.9L65.4,263.4L64.0,256.0Z M141.6,237.8L140.8,242.4L137.2,246.3L133.0,248.9L128.1,250.5L123.7,251.0L126.5,247.8L128.2,244.5L129.1,240.3L130.7,236.3L134.5,233.5L139.0,234.1Z M140.8,269.6L141.6,274.2L139.0,277.9L134.5,278.5L130.7,275.7L129.1,271.6L128.2,267.5L126.5,264.2L123.7,261.0L128.1,261.5L133.0,263.1L137.2,265.7Z M263.4,65.4L268.9,71.7L270.4,80.1L268.4,89.0L256.0,109.4L243.6,89.0L241.6,80.1L243.1,71.7L248.6,65.4L256.0,64.0Z M274.2,141.6L269.6,140.8L265.7,137.2L263.1,133.0L261.5,128.1L261.0,123.7L264.2,126.5L267.5,128.2L271.6,129.1L275.7,130.7L278.5,134.5L277.9,139.0Z M242.4,140.8L237.8,141.6L234.1,139.0L233.5,134.5L236.3,130.7L240.3,129.1L244.5,128.2L247.8,126.5L251.0,123.7L250.5,128.1L248.9,133.0L246.3,137.2Z M446.6,263.4L440.3,268.9L431.9,270.4L423.0,268.4L402.6,256.0L423.0,243.6L431.9,241.6L440.3,243.1L446.6,248.6L448.0,256.0Z M370.4,274.2L371.2,269.6L374.8,265.7L379.0,263.1L383.9,261.5L388.3,261.0L385.5,264.2L383.8,267.5L382.9,271.6L381.3,275.7L377.5,278.5L373.0,277.9Z M371.2,242.4L370.4,237.8L373.0,234.1L377.5,233.5L381.3,236.3L382.9,240.3L383.8,244.5L385.5,247.8L388.3,251.0L383.9,250.5L379.0,248.9L374.8,246.3Z M248.6,446.6L243.1,440.3L241.6,431.9L243.6,423.0L256.0,402.6L268.4,423.0L270.4,431.9L268.9,440.3L263.4,446.6L256.0,448.0Z M237.8,370.4L242.4,371.2L246.3,374.8L248.9,379.0L250.5,383.9L251.0,388.3L247.8,385.5L244.5,383.8L240.3,382.9L236.3,381.3L233.5,377.5L234.1,373.0Z M269.6,371.2L274.2,370.4L277.9,373.0L278.5,377.5L275.7,381.3L271.6,382.9L267.5,383.8L264.2,385.5L261.0,388.3L261.5,383.9L263.1,379.0L265.7,374.8Z" fill="url(#haloFill)" fill-rule="evenodd" stroke="#eaffcc" stroke-width="2" stroke-linejoin="round" />
   </g>
 
   <!-- 3. Italian Vetterli M1870/87 Bolt-Action Rifle overlaid ON TOP at 45° -->
-  <!-- Horizontal base: muzzle on LEFT (-218), buttstock on RIGHT (+218); rotate(45) -> muzzle TOP-LEFT, buttstock BOTTOM-RIGHT -->
+  <!-- Muzzle points TOP-LEFT, Buttstock points BOTTOM-RIGHT -->
   <g transform="translate(256, 256) rotate(45)" filter="url(#rifleShadow)">
     <!-- Long Steel Barrel -->
     <rect x="-222" y="-12" width="234" height="12" rx="2.5" fill="url(#steelGrad)" stroke="#141820" stroke-width="2" />
@@ -124,7 +107,7 @@
     <!-- Steel Buttplate (bottom-right end) -->
     <path d="M 206,-16 L 217,-16 L 222,33 L 210,32 Z" fill="url(#steelGrad)" stroke="#141820" stroke-width="2" />
 
-    <!-- Vetterli-Vitali 4/5-round Box Magazine Housing -->
+    <!-- Vetterli-Vitali Box Magazine Housing -->
     <path d="M -16,12 L 26,12 L 22,33 L -12,31 Z" fill="url(#steelGrad)" stroke="#141820" stroke-width="2" />
 
     <!-- Trigger Guard & Trigger -->

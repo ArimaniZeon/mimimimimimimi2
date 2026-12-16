@@ -127,6 +127,7 @@
     }
   },
   "changelog": {
+    "v1_0_1": "Fixed the PWA App Icon halo to accurately match Sakurai Miyo's authentic floral loop halo from Miyo.glb, and added automated GitHub Pages deployment.",
     "v1_0_0": "Added 9-stat Miyo Upgrade System with stage Skill Points, AI enemy Sunaookami Shiroko (Shiroko.glb), forced mobile landscape UI with camera-safe margins, blue cover / green reload / hold-to-aim tap-to-fire controls, PWA home-screen install icon, and version log.",
     "v0_3_0": "Locked character rendering to pure Unlit, completed full Miyo.glb animation state machine, added circular orb joystick, direct crosshair shooting, and audio settings.",
     "v0_2_0": "Built 3D Japanese street arena with tactical covers and localStorage save persistence.",
