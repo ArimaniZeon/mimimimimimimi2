@@ -40,6 +40,11 @@
     "skip": "跳过",
     "close": "关闭"
   },
+  "pause": {
+    "resume": "回到游戏",
+    "restart": "重新开局",
+    "returnTitle": "返回标题"
+  },
   "result": {
     "victoryTitle": "大胜利！",
     "mediocreTitle": "勉强过关",
@@ -110,7 +115,7 @@
     "changelogHeading": "更新记录",
     "versionLabel": "当前版本",
     "githubAuthor": "开发者 GitHub（ArimaniZeon）",
-    "githubModels": "角色模型项目（BlueArchiveModels）",
+    "githubModels": "角色模型项目（lihaohong6 / kotonbu）",
     "roles": {
       "director": "企划・总监",
       "scenario": "剧本・对白",
@@ -122,11 +127,12 @@
       "director": "樱井美代",
       "scenario": "樱井美代",
       "programming": "Google Antigravity",
-      "models": "BlueArchiveModels",
+      "models": "lihaohong6 ・ kotonbu",
       "qa": "ArimaniZeon"
     }
   },
   "changelog": {
+    "v1_1_0": "取消置顶整条 HUD 栏，改为左上角点击生命/分数暂停并支持熄屏及切换程序强制暂停，显示 50% 灰遮罩与三个荧光绿按钮；结算改为左角色右数据并以 50% HP 区分大胜利/一般；撤去首页角色强化；更新制作组名单加入 lihaohong6 与 kotonbu 并精简关于页。",
     "v1_0_1": "修正 APP 图标中美代头上的荧光绿光环造型，精确还原 Miyo.glb 原始四叶卷纹花瓣光环，并加入 GitHub Pages 自动部署与 PWA 缓存更新。",
     "v1_0_0": "新增美代 9 项能力升级系统与通关点数结算；取消标靶并新增 AI 敌人砂狼白子（Shiroko.glb）；强制手机横屏并避开前置摄像头；重构左下掩体蓝键/移动球与右下换弹绿键/长按瞄准点按射击圆键；加入 PWA 添加至桌面与粉色光环维特利 APP 图标；在关于界面加入版本号与更新记录。",
     "v0_3_0": "锁定纯 Unlit 无光照着色并移除 Toon Shader；实现完整 Miyo.glb 动作状态机、圆球摇杆、直觉红心射击与音效设置。",

@@ -40,6 +40,11 @@
     "skip": "スキップ",
     "close": "閉じる"
   },
+  "pause": {
+    "resume": "ゲームに戻る",
+    "restart": "やり直す",
+    "returnTitle": "タイトルへ戻る"
+  },
   "result": {
     "victoryTitle": "大勝利！",
     "mediocreTitle": "クリア",
@@ -110,7 +115,7 @@
     "changelogHeading": "更新履歴",
     "versionLabel": "バージョン",
     "githubAuthor": "開発者 GitHub（ArimaniZeon）",
-    "githubModels": "キャラクターモデル（BlueArchiveModels）",
+    "githubModels": "キャラクターモデル（lihaohong6 / kotonbu）",
     "roles": {
       "director": "企画・ディレクター",
       "scenario": "シナリオ・セリフ",
@@ -122,11 +127,12 @@
       "director": "桜井ミヨ",
       "scenario": "桜井ミヨ",
       "programming": "Google Antigravity",
-      "models": "BlueArchiveModels",
+      "models": "lihaohong6 ・ kotonbu",
       "qa": "ArimaniZeon"
     }
   },
   "changelog": {
+    "v1_1_0": "上部フル幅HUDバーを廃止し、左上HP・スコア押下で一時停止（50%グレー遮蔽＋中央蛍光緑ボタン3種、スリープやアプリ切替時の強制一時停止に対応）。リザルトを左キャラ右データ配置・HP50%判定に変更。タイトル画面の強化ボタンを撤去し、クレジットに lihaohong6 と kotonbu を明記。",
     "v1_0_1": "アプリアイコン内の桜井ミヨのヘイローを Miyo.glb 本来の花紋デザインへ正確に修正し、GitHub Pages 自動デプロイと PWA キャッシュ更新を追加。",
     "v1_0_0": "ミヨの9項目キャラクター強化システムとリザルトSP報酬を追加。ターゲットを廃止しAI敵「砂狼シロコ（Shiroko.glb）」を実装。スマホ横画面強制とカメラ切り欠き対策、青い遮蔽ボタン・緑のリロードボタン・長押し照準／タップ射撃パッド、PWAホーム画面追加アイコン、バージョン表示・更新履歴を実装。",
     "v0_3_0": "Unlit無光照シェーディング専用化とToon Shader削除。Miyo.glb全モーション状態遷移、アナログ球体ジョイスティック、照準直結射撃、音量設定を実装。",

@@ -159,6 +159,7 @@ export class ShooterScene {
 
   private sceneMode: SceneMode = 'title';
   private resultRank: ResultRank = 'victory';
+  private paused = false;
 
   // Camera & Character Orientation
   private cameraYaw = 0;
@@ -328,8 +329,27 @@ export class ShooterScene {
     character.animator?.playClip('Normal_Idle', { loop: true, fadeSec: 0 });
   }
 
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+    if (paused) {
+      this.clearAllInputs();
+      this.isDragging = false;
+      this.activeDragPointerId = -1;
+      this.hasHoverPos = false;
+      this.exitPointerLock();
+    } else {
+      // Flush accumulated clock delta so resuming has zero dt spike
+      this.clock.getDelta();
+    }
+  }
+
+  isPaused(): boolean {
+    return this.paused;
+  }
+
   setSceneMode(mode: SceneMode, rank?: ResultRank): void {
     this.sceneMode = mode;
+    this.paused = false;
     if (mode === 'title') {
       this.isDragging = false;
       this.activeDragPointerId = -1;
@@ -352,6 +372,10 @@ export class ShooterScene {
       this.exitPointerLock();
       this.clearAllInputs();
       this.clearProjectiles();
+      this.inCover = false;
+      this.activeCover = null;
+      this.playerAnchor.rotation.set(0, 0, 0);
+      this.characterFacingYaw = 0;
       this.enemy.anchor.visible = false;
       this.resultRank = rank ?? 'victory';
       const clipName =
@@ -413,13 +437,13 @@ export class ShooterScene {
   }
 
   setMoveDirection(dir: 'up' | 'down' | 'left' | 'right', active: boolean): void {
-    if (this.sceneMode !== 'playing') return;
+    if (this.sceneMode !== 'playing' || this.paused) return;
     if (active) this.registerActivity();
     this.keyMove[dir] = active;
   }
 
   setJoystickVector(x: number, y: number): void {
-    if (this.sceneMode !== 'playing') {
+    if (this.sceneMode !== 'playing' || this.paused) {
       this.stickMove.x = 0;
       this.stickMove.y = 0;
       return;
@@ -439,7 +463,7 @@ export class ShooterScene {
    * - Blocked during reload / death / attack_start / attack_ing
    */
   triggerFire(): void {
-    if (this.sceneMode !== 'playing') return;
+    if (this.sceneMode !== 'playing' || this.paused) return;
     if (this.phase === 'death' || this.phase === 'reload') return;
 
     this.registerActivity();
@@ -468,7 +492,7 @@ export class ShooterScene {
    * Reload is a hard CD state: player cannot shoot and cannot move until complete.
    */
   triggerReload(): void {
-    if (this.sceneMode !== 'playing') return;
+    if (this.sceneMode !== 'playing' || this.paused) return;
     if (this.phase === 'death' || this.phase === 'reload') return;
     if (this.ammo >= this.playerStats.maxAmmo) return;
 
@@ -481,7 +505,7 @@ export class ShooterScene {
    * Only activates when near a cover object (or already inside cover to stand up).
    */
   toggleCover(): void {
-    if (this.sceneMode !== 'playing') return;
+    if (this.sceneMode !== 'playing' || this.paused) return;
     if (this.phase === 'death' || this.phase === 'reload') return;
 
     if (this.inCover) {
@@ -806,6 +830,10 @@ export class ShooterScene {
   }
 
   private update(dt: number): void {
+    if (this.sceneMode === 'playing' && this.paused) {
+      return;
+    }
+
     const elapsed = this.clock.elapsedTime;
 
     if (this.sceneMode === 'playing') {
@@ -1130,7 +1158,7 @@ export class ShooterScene {
       e.phaseTimer -= dt;
       if (e.phaseTimer <= 0 && this.sceneMode === 'playing') {
         const hpRatio = this.hp / Math.max(1, this.playerStats.maxHp);
-        const rank: ResultRank = hpRatio >= 0.7 ? 'victory' : 'mediocre';
+        const rank: ResultRank = hpRatio > 0.5 ? 'victory' : 'mediocre';
         this.finishStage(rank);
       }
       return;
@@ -1711,14 +1739,25 @@ export class ShooterScene {
   }
 
   private updateShowcaseCamera(elapsed: number): void {
-    const sway = Math.sin(elapsed * 0.42) * 0.32;
-    const distance = 2.55;
+    const sway = Math.sin(elapsed * 0.42) * (this.sceneMode === 'result' ? 0.16 : 0.32);
+    const distance = this.sceneMode === 'result' ? 2.65 : 2.55;
     const camX = this.playerAnchor.position.x + Math.sin(sway) * distance;
     const camZ = this.playerAnchor.position.z - Math.cos(sway) * distance;
-    const camY = 1.14;
+    const camY = this.sceneMode === 'result' ? 1.06 : 1.14;
 
-    this.camera.position.set(camX, camY, camZ);
-    this.camera.lookAt(this.playerAnchor.position.x, 0.96, this.playerAnchor.position.z);
+    const camPos = new THREE.Vector3(camX, camY, camZ);
+    const lookTarget = new THREE.Vector3(this.playerAnchor.position.x, 0.92, this.playerAnchor.position.z);
+
+    // On Result Screen: frame Miyo cleanly on the LEFT half so stats card sits on the RIGHT half
+    if (this.sceneMode === 'result') {
+      const forward = lookTarget.clone().sub(camPos).normalize();
+      const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+      lookTarget.addScaledVector(right, 0.72);
+      camPos.addScaledVector(right, 0.24);
+    }
+
+    this.camera.position.copy(camPos);
+    this.camera.lookAt(lookTarget);
     const showcaseFov = 50;
     if (Math.abs(this.camera.fov - showcaseFov) > 0.1) {
       this.camera.fov = showcaseFov;

@@ -4,6 +4,12 @@ Version format: **`Ver.X-Y-Z`** (`X` = Major update, `Y` = Minor feature update,
 
 ---
 
+## Ver.1-1-0 (2026-12-16) — Minor Update
+- **In-Game HUD & Pause System**: Removed the full-width top bar; moved HP & Score to a clickable top-left cluster that pauses the game with a 50% gray mask and 3 centered fluorescent-green buttons (`Resume Game`, `Restart Stage`, `Return to Title`). Added forced auto-pause when locking mobile screen or switching PC/mobile apps.
+- **Result Screen Split Layout & 50% Victory Rule**: Great Victory now triggers at `> 50%` remaining HP (Mediocre `<= 50%`, Defeat when HP reaches 0); framed Miyo cleanly on the left (`Victory_End` / `Vital_Panic` / `Vital_Dying_ing`) with combat metrics on the right.
+- **Character Upgrade Gating**: Removed Upgrade button from the Title Screen; now appears only after clearing a stage.
+- **Credits & About Cleanup**: Updated Character Models credits & GitHub links to credit both `lihaohong6` and `kotonbu`; removed inline changelog and active model notice from the About modal while keeping the `Ver.X-Y-Z` footer.
+
 ## Ver.1-0-1 (2026-12-16) — Patch Fix
 - **App Icon Halo Fix**: Replaced the placeholder floral halo in the PWA App Icon with Sakurai Miyo's exact authentic halo silhouette extracted cleanly from `Miyo.glb` (`CH0317_Halo`), rendered as seamless glowing fluorescent-green vector contours behind the 45°-angled Italian Vetterli rifle on a pink background.
 - **GitHub Pages Auto-Deploy**: Added automated GitHub Pages deployment workflow and PWA visibility update checks.

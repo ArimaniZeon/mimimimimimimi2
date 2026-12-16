@@ -40,6 +40,11 @@
     "skip": "Skip",
     "close": "Close"
   },
+  "pause": {
+    "resume": "Resume Game",
+    "restart": "Restart Stage",
+    "returnTitle": "Return to Title"
+  },
   "result": {
     "victoryTitle": "GREAT VICTORY!",
     "mediocreTitle": "STAGE CLEARED",
@@ -110,7 +115,7 @@
     "changelogHeading": "Update History",
     "versionLabel": "Version",
     "githubAuthor": "Developer GitHub (ArimaniZeon)",
-    "githubModels": "3D Models Repository (BlueArchiveModels)",
+    "githubModels": "3D Models Projects (lihaohong6 / kotonbu)",
     "roles": {
       "director": "Planning & Director",
       "scenario": "Scenario & Dialogue",
@@ -122,11 +127,12 @@
       "director": "Sakurai Miyo",
       "scenario": "Sakurai Miyo",
       "programming": "Google Antigravity",
-      "models": "BlueArchiveModels",
+      "models": "lihaohong6 ・ kotonbu",
       "qa": "ArimaniZeon"
     }
   },
   "changelog": {
+    "v1_1_0": "Removed full top HUD bar, added top-left HP/Score pause trigger with 50% gray mask and 3 fluorescent-green pause buttons plus auto-pause on screen lock/app switch; redesigned result screen (Miyo left, stats right, >50% HP Great Victory); removed Upgrade from title screen; credited lihaohong6 & kotonbu and simplified About modal.",
     "v1_0_1": "Fixed the PWA App Icon halo to accurately match Sakurai Miyo's authentic floral loop halo from Miyo.glb, and added automated GitHub Pages deployment.",
     "v1_0_0": "Added 9-stat Miyo Upgrade System with stage Skill Points, AI enemy Sunaookami Shiroko (Shiroko.glb), forced mobile landscape UI with camera-safe margins, blue cover / green reload / hold-to-aim tap-to-fire controls, PWA home-screen install icon, and version log.",
     "v0_3_0": "Locked character rendering to pure Unlit, completed full Miyo.glb animation state machine, added circular orb joystick, direct crosshair shooting, and audio settings.",

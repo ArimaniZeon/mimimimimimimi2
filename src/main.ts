@@ -1,4 +1,6 @@
 import './styles/main.css';
+import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
 import { OrientationManager } from './core/OrientationManager';
 import { SaveManager } from './core/SaveManager';
 import { SettingsManager } from './core/SettingsManager';
@@ -13,7 +15,7 @@ import {
   type MiyoUpgradeLevels,
   type UpgradeStatKey,
 } from './core/CombatStats';
-import { GAME_VERSION, VERSION_HISTORY } from './core/VersionInfo';
+import { GAME_VERSION } from './core/VersionInfo';
 import { I18nManager } from './i18n/I18nManager';
 import { ModelLoader, type LoadedCharacter } from './game/ModelLoader';
 import {
@@ -50,19 +52,18 @@ async function bootstrap(): Promise<void> {
   const viewport = document.getElementById('game-viewport')!;
   const damageVignette = document.getElementById('damage-vignette')!;
 
-  // Title Screen Elements
+  // Title Screen Elements (Upgrade button intentionally hidden from Title Screen)
   const titleScreen = document.getElementById('title-screen')!;
   const btnTitleStart = document.getElementById('btn-title-start') as HTMLButtonElement;
   const btnTitleContinue = document.getElementById('btn-title-continue') as HTMLButtonElement;
-  const btnTitleUpgrade = document.getElementById('btn-title-upgrade') as HTMLButtonElement;
-  const titleSpBadge = document.getElementById('title-sp-badge')!;
   const btnTitleSettings = document.getElementById('btn-title-settings') as HTMLButtonElement;
   const btnTitleAbout = document.getElementById('btn-title-about') as HTMLButtonElement;
 
-  // Gameplay HUD & Control Elements
+  // Gameplay Minimal Floating HUD & Controls
   const crosshair = document.getElementById('crosshair')!;
   const combatFeedbackEl = document.getElementById('combat-feedback')!;
-  const hudTop = document.getElementById('hud-top')!;
+  const hudStatusTrigger = document.getElementById('hud-status-trigger') as HTMLButtonElement;
+  const enemyHud = document.getElementById('enemy-hud')!;
   const controlsLayer = document.getElementById('controls-layer')!;
   const controlsHint = document.getElementById('controls-hint')!;
   const statHp = document.getElementById('stat-hp')!;
@@ -70,15 +71,18 @@ async function bootstrap(): Promise<void> {
   const statScore = document.getElementById('stat-score')!;
   const enemyHpText = document.getElementById('enemy-hp-text')!;
   const enemyHpFill = document.getElementById('enemy-hp-fill') as HTMLElement;
-  const btnStory = document.getElementById('btn-story')!;
-  const btnHudSettings = document.getElementById('btn-hud-settings')!;
-  const btnReturnTitle = document.getElementById('btn-return-title')!;
   const joystickEl = document.getElementById('virtual-joystick')!;
   const btnCoverToggle = document.getElementById('btn-cover-toggle') as HTMLButtonElement;
   const aimFirePadEl = document.getElementById('aim-fire-pad')!;
   const btnReload = document.getElementById('btn-reload') as HTMLButtonElement;
   const statAmmo = document.getElementById('stat-ammo')!;
   const toastEl = document.getElementById('system-toast')!;
+
+  // Pause Overlay Elements
+  const pauseOverlay = document.getElementById('pause-overlay')!;
+  const btnPauseResume = document.getElementById('btn-pause-resume') as HTMLButtonElement;
+  const btnPauseRestart = document.getElementById('btn-pause-restart') as HTMLButtonElement;
+  const btnPauseTitle = document.getElementById('btn-pause-title') as HTMLButtonElement;
 
   // Result Overlay Elements
   const resultOverlay = document.getElementById('result-overlay')!;
@@ -87,11 +91,11 @@ async function bootstrap(): Promise<void> {
   const resultHp = document.getElementById('result-hp')!;
   const resultSpEarned = document.getElementById('result-sp-earned')!;
   const resultSpTotal = document.getElementById('result-sp-total')!;
-  const btnResultUpgrade = document.getElementById('btn-result-upgrade')!;
+  const btnResultUpgrade = document.getElementById('btn-result-upgrade') as HTMLButtonElement;
   const btnResultRetry = document.getElementById('btn-result-retry')!;
   const btnResultTitle = document.getElementById('btn-result-title')!;
 
-  // Upgrade Modal Elements
+  // Upgrade Modal Elements (shown only after clearing a stage)
   const upgradeOverlay = document.getElementById('upgrade-overlay')!;
   const upgradeSpCount = document.getElementById('upgrade-sp-count')!;
   const upgradeList = document.getElementById('upgrade-list')!;
@@ -117,9 +121,7 @@ async function bootstrap(): Promise<void> {
 
   // About Modal Elements
   const aboutOverlay = document.getElementById('about-overlay')!;
-  const aboutChangelogList = document.getElementById('about-changelog-list')!;
   const aboutVersionNumber = document.getElementById('about-version-number')!;
-  const infoModelStatus = document.getElementById('info-model-status')!;
   const btnAboutClose = document.getElementById('btn-about-close')!;
 
   // 1. Initialize Localization, Save, Settings & Audio
@@ -127,6 +129,7 @@ async function bootstrap(): Promise<void> {
   await i18n.init();
   i18n.applyToDOM();
   document.title = i18n.t('ui:game.title');
+  aboutVersionNumber.textContent = GAME_VERSION;
 
   const saveManager = new SaveManager();
   const settingsManager = new SettingsManager();
@@ -235,22 +238,20 @@ async function bootstrap(): Promise<void> {
   const orientation = new OrientationManager();
   await orientation.init();
 
-  // 3. Save & SP Badge UI Helpers
+  // 3. Save UI Helper
   const refreshSaveUI = () => {
     const hasSave = saveManager.hasSaveData();
     btnTitleContinue.disabled = !hasSave;
     btnTitleContinue.setAttribute('aria-disabled', String(!hasSave));
     btnTitleContinue.classList.toggle('is-disabled', !hasSave);
     btnClearSave.classList.toggle('hidden', !hasSave);
-
-    titleSpBadge.textContent = `${skillPoints} SP`;
-    titleSpBadge.classList.toggle('hidden', skillPoints <= 0);
   };
 
   // 4. Initialize 3D Street Shooter Scene (Miyo vs AI Shiroko, Pure Unlit)
   const MIYO_CHARACTER_ID = 'miyo';
   const SHIROKO_CHARACTER_ID = 'shiroko';
   let inGameplay = false;
+  let isPaused = false;
   let currentCover = false;
   let canUseCover = false;
   let lastResult: StageResultSummary | null = null;
@@ -281,6 +282,9 @@ async function bootstrap(): Promise<void> {
     resultHp.textContent = `${summary.hp} / ${summary.maxHp}`;
     resultSpEarned.textContent = `+${summary.earnedSkillPoints} SP`;
     resultSpTotal.textContent = `${skillPoints} SP`;
+
+    // Character Upgrade appears ONLY after the player clears a stage (hidden on Defeat)
+    btnResultUpgrade.classList.toggle('hidden', summary.rank === 'defeat');
   };
 
   const persistProgress = () => {
@@ -348,6 +352,7 @@ async function bootstrap(): Promise<void> {
     },
     onStageFinished: (summary) => {
       inGameplay = false;
+      isPaused = false;
       skillPoints += summary.earnedSkillPoints;
       if (summary.rank !== 'defeat') {
         stageWins += 1;
@@ -356,12 +361,15 @@ async function bootstrap(): Promise<void> {
       persistProgress();
 
       document.body.classList.remove('is-playing');
+      scene.setPaused(false);
       scene.setInputBlocked(true);
       joystick.reset();
       aimFirePad.reset();
+      pauseOverlay.classList.add('hidden');
       crosshair.classList.add('hidden');
       combatFeedbackEl.classList.add('hidden');
-      hudTop.classList.add('hidden');
+      hudStatusTrigger.classList.add('hidden');
+      enemyHud.classList.add('hidden');
       controlsLayer.classList.add('hidden');
       controlsHint.classList.add('hidden');
       renderResultCard(summary);
@@ -369,7 +377,6 @@ async function bootstrap(): Promise<void> {
     },
   });
 
-  // Apply loaded Miyo stats immediately
   scene.setPlayerStats(computeMiyoStats(upgrades));
 
   // Bottom-left Circular Orb Joystick
@@ -388,20 +395,70 @@ async function bootstrap(): Promise<void> {
     scene.updateViewport(metrics);
   });
 
-  // 5. Screen Transition Helpers (Title <-> Gameplay <-> Result)
+  // 5. Pause & Resume System (Top-Left Click + Auto-Pause on Screen Off / App Switch)
+  const pauseGame = () => {
+    if (!inGameplay || isPaused) return;
+    isPaused = true;
+    document.body.classList.remove('is-playing');
+    joystick.reset();
+    aimFirePad.reset();
+    scene.setPaused(true);
+    scene.setInputBlocked(true);
+    pauseOverlay.classList.remove('hidden');
+  };
+
+  const resumeGame = () => {
+    if (!inGameplay || !isPaused) return;
+    isPaused = false;
+    pauseOverlay.classList.add('hidden');
+    document.body.classList.add('is-playing');
+    scene.setPaused(false);
+    scene.setInputBlocked(false);
+    scene.requestDesktopPointerLock();
+  };
+
+  // Auto-pause whenever phone screen locks or PC switches apps / tabs
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && inGameplay && !isPaused) {
+      pauseGame();
+    }
+  });
+  window.addEventListener('blur', () => {
+    if (inGameplay && !isPaused) {
+      pauseGame();
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    if (inGameplay && !isPaused) {
+      pauseGame();
+    }
+  });
+  if (Capacitor.isNativePlatform()) {
+    CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+      if (!isActive && inGameplay && !isPaused) {
+        pauseGame();
+      }
+    }).catch(() => {});
+  }
+
+  // 6. Screen Transition Helpers (Title <-> Gameplay <-> Result)
   const enterGameplay = () => {
     orientation.tryLockWebLandscape();
     inGameplay = true;
+    isPaused = false;
     lastResult = null;
     document.body.classList.add('is-playing');
     titleScreen.classList.add('hidden');
+    pauseOverlay.classList.add('hidden');
     resultOverlay.classList.add('hidden');
     upgradeOverlay.classList.add('hidden');
     crosshair.classList.remove('hidden');
-    hudTop.classList.remove('hidden');
+    hudStatusTrigger.classList.remove('hidden');
+    enemyHud.classList.remove('hidden');
     controlsLayer.classList.remove('hidden');
     controlsHint.classList.remove('hidden');
     scene.setSceneMode('playing');
+    scene.setPaused(false);
     scene.setInputBlocked(false);
     scene.requestDesktopPointerLock();
     syncCoverButton();
@@ -410,17 +467,21 @@ async function bootstrap(): Promise<void> {
   const returnToTitle = () => {
     if (inGameplay) persistProgress();
     inGameplay = false;
+    isPaused = false;
     lastResult = null;
     document.body.classList.remove('is-playing');
+    scene.setPaused(false);
     scene.setInputBlocked(false);
     joystick.reset();
     aimFirePad.reset();
+    pauseOverlay.classList.add('hidden');
     storyOverlay.classList.add('hidden');
     resultOverlay.classList.add('hidden');
     upgradeOverlay.classList.add('hidden');
     crosshair.classList.add('hidden');
     combatFeedbackEl.classList.add('hidden');
-    hudTop.classList.add('hidden');
+    hudStatusTrigger.classList.add('hidden');
+    enemyHud.classList.add('hidden');
     controlsLayer.classList.add('hidden');
     controlsHint.classList.add('hidden');
     titleScreen.classList.remove('hidden');
@@ -428,7 +489,7 @@ async function bootstrap(): Promise<void> {
     refreshSaveUI();
   };
 
-  // 6. Upgrade Modal Renderer
+  // 7. Upgrade Modal Renderer (Accessible after clearing a stage)
   const renderUpgradeModal = () => {
     upgradeSpCount.textContent = String(skillPoints);
     upgradeList.innerHTML = '';
@@ -481,25 +542,6 @@ async function bootstrap(): Promise<void> {
       upgradeList.appendChild(card);
     }
   };
-
-  // 7. About Modal Version & Update History Renderer
-  const renderAboutChangelog = () => {
-    aboutVersionNumber.textContent = GAME_VERSION;
-    aboutChangelogList.innerHTML = '';
-    for (const entry of VERSION_HISTORY) {
-      const li = document.createElement('li');
-      li.className = 'changelog-item';
-      li.innerHTML = `
-        <div class="changelog-item-head">
-          <span class="changelog-ver">${entry.version}</span>
-          <span class="changelog-date">${entry.date}</span>
-        </div>
-        <p class="changelog-desc">${i18n.t(entry.summaryKey)}</p>
-      `;
-      aboutChangelogList.appendChild(li);
-    }
-  };
-  renderAboutChangelog();
 
   // 8. Populate Settings Controls (Language, Volume, Mute)
   for (const lang of i18n.getLanguages()) {
@@ -557,51 +599,28 @@ async function bootstrap(): Promise<void> {
   // 9. Load Miyo.glb & Shiroko.glb Character Models (Pure Unlit)
   const modelLoader = new ModelLoader();
   const manifest = await modelLoader.loadManifest();
-  let miyoLoaded: LoadedCharacter | null = null;
-  let shirokoLoaded: LoadedCharacter | null = null;
-
-  const updateInfoModelStatus = () => {
-    if (!miyoLoaded) return;
-    const miyoName = i18n.t(miyoLoaded.config.nameKey);
-    const shirokoName = shirokoLoaded ? i18n.t(shirokoLoaded.config.nameKey) : 'Sunaookami Shiroko';
-    if (miyoLoaded.usedFallback) {
-      infoModelStatus.textContent = i18n.t('system:model.usingPlaceholder');
-    } else {
-      const paths = [miyoLoaded.config.modelPath, shirokoLoaded?.config.modelPath]
-        .filter(Boolean)
-        .join(' / ');
-      infoModelStatus.textContent = i18n.t('system:model.activeModel', {
-        name: `${miyoName} & ${shirokoName}`,
-        path: paths,
-      });
-    }
-  };
-
   const miyoConfig =
     manifest.characters.find((c) => c.id === MIYO_CHARACTER_ID) ?? manifest.characters[0];
   const shirokoConfig = manifest.characters.find((c) => c.id === SHIROKO_CHARACTER_ID);
 
-  const [loadedMiyo, loadedShiroko] = await Promise.all([
-    miyoConfig ? modelLoader.loadCharacter(miyoConfig) : Promise.resolve(null),
-    shirokoConfig ? modelLoader.loadCharacter(shirokoConfig) : Promise.resolve(null),
-  ]);
+  const [loadedMiyo, loadedShiroko]: [LoadedCharacter | null, LoadedCharacter | null] =
+    await Promise.all([
+      miyoConfig ? modelLoader.loadCharacter(miyoConfig) : Promise.resolve(null),
+      shirokoConfig ? modelLoader.loadCharacter(shirokoConfig) : Promise.resolve(null),
+    ]);
 
   if (loadedMiyo) {
-    miyoLoaded = loadedMiyo;
-    scene.setCharacter(miyoLoaded);
+    scene.setCharacter(loadedMiyo);
   }
   if (loadedShiroko) {
-    shirokoLoaded = loadedShiroko;
-    scene.setEnemyCharacter(shirokoLoaded);
+    scene.setEnemyCharacter(loadedShiroko);
   }
-  updateInfoModelStatus();
 
-  // 10. Title Screen, Result Screen, Upgrade & HUD Button Actions
+  // 10. Title Screen, Pause Menu, Result Screen & Modal Button Actions
   refreshSaveUI();
 
   btnTitleStart.addEventListener('click', () => {
     audio.playUiClick();
-    // Start fresh stage keeping Miyo's current upgrades & skill points
     scene.setPlayerStats(computeMiyoStats(upgrades));
     scene.resetProgress();
     enterGameplay();
@@ -632,14 +651,37 @@ async function bootstrap(): Promise<void> {
     showToast(i18n.t('system:status.gameResumed', { score: saved.score }), 2000);
   });
 
-  const openUpgradeModal = () => {
+  // Top-Left HP & Score cluster pauses the game when clicked/tapped
+  hudStatusTrigger.addEventListener('click', (e) => {
+    e.stopPropagation();
+    audio.playUiClick();
+    pauseGame();
+  });
+
+  // 3 Centered Fluorescent Green Pause Buttons
+  btnPauseResume.addEventListener('click', () => {
+    audio.playUiClick();
+    resumeGame();
+  });
+
+  btnPauseRestart.addEventListener('click', () => {
+    audio.playUiClick();
+    scene.setPlayerStats(computeMiyoStats(upgrades));
+    scene.resetProgress();
+    enterGameplay();
+    persistProgress();
+  });
+
+  btnPauseTitle.addEventListener('click', () => {
+    audio.playUiClick();
+    returnToTitle();
+  });
+
+  btnResultUpgrade.addEventListener('click', () => {
     audio.playUiClick();
     renderUpgradeModal();
     upgradeOverlay.classList.remove('hidden');
-  };
-
-  btnTitleUpgrade.addEventListener('click', openUpgradeModal);
-  btnResultUpgrade.addEventListener('click', openUpgradeModal);
+  });
 
   btnUpgradeClose.addEventListener('click', () => {
     audio.playUiClick();
@@ -659,33 +701,24 @@ async function bootstrap(): Promise<void> {
     returnToTitle();
   });
 
-  const openSettings = () => {
+  btnTitleSettings.addEventListener('click', () => {
     audio.playUiClick();
     scene.setInputBlocked(true);
     refreshSaveUI();
     renderAudioSettings();
     settingsOverlay.classList.remove('hidden');
-  };
-
-  btnTitleSettings.addEventListener('click', openSettings);
-  btnHudSettings.addEventListener('click', openSettings);
+  });
 
   btnTitleAbout.addEventListener('click', () => {
     audio.playUiClick();
-    updateInfoModelStatus();
-    renderAboutChangelog();
+    aboutVersionNumber.textContent = GAME_VERSION;
     aboutOverlay.classList.remove('hidden');
-  });
-
-  btnReturnTitle.addEventListener('click', () => {
-    audio.playUiClick();
-    returnToTitle();
   });
 
   btnSettingsClose.addEventListener('click', () => {
     audio.playUiClick();
     settingsOverlay.classList.add('hidden');
-    if (inGameplay) {
+    if (inGameplay && !isPaused) {
       scene.setInputBlocked(false);
     }
   });
@@ -695,13 +728,13 @@ async function bootstrap(): Promise<void> {
     aboutOverlay.classList.add('hidden');
   });
 
-  // 11. Story Dialogue Overlay
+  // 11. Story Dialogue Overlay (kept available for future chapter triggers)
   let storyIndex = 0;
   const renderStoryLine = () => {
     const chapter = i18n.getStoryChapter('prologue');
     if (!chapter || chapter.lines.length === 0) {
       storyOverlay.classList.add('hidden');
-      if (inGameplay) scene.setInputBlocked(false);
+      if (inGameplay && !isPaused) scene.setInputBlocked(false);
       return;
     }
     const line = chapter.lines[storyIndex];
@@ -709,14 +742,6 @@ async function bootstrap(): Promise<void> {
     dialogueProgress.textContent = `${chapter.title} (${storyIndex + 1} / ${chapter.lines.length})`;
     dialogueText.textContent = line.text;
   };
-
-  btnStory.addEventListener('click', () => {
-    audio.playUiClick();
-    scene.setInputBlocked(true);
-    storyIndex = 0;
-    renderStoryLine();
-    storyOverlay.classList.remove('hidden');
-  });
 
   btnStoryNext.addEventListener('click', () => {
     audio.playUiClick();
@@ -727,14 +752,14 @@ async function bootstrap(): Promise<void> {
       renderStoryLine();
     } else {
       storyOverlay.classList.add('hidden');
-      if (inGameplay) scene.setInputBlocked(false);
+      if (inGameplay && !isPaused) scene.setInputBlocked(false);
     }
   });
 
   btnStoryClose.addEventListener('click', () => {
     audio.playUiClick();
     storyOverlay.classList.add('hidden');
-    if (inGameplay) scene.setInputBlocked(false);
+    if (inGameplay && !isPaused) scene.setInputBlocked(false);
   });
 
   // 12. Live Language Switch Listener
@@ -742,8 +767,6 @@ async function bootstrap(): Promise<void> {
     document.title = i18n.t('ui:game.title');
     settingsLanguageSelect.value = i18n.getCurrentLanguage();
     renderAudioSettings();
-    updateInfoModelStatus();
-    renderAboutChangelog();
     syncCoverButton();
     if (!upgradeOverlay.classList.contains('hidden')) {
       renderUpgradeModal();
@@ -758,16 +781,17 @@ async function bootstrap(): Promise<void> {
 
   // 13. Touch Action Sub-Buttons (Blue Cover Circle & Green Reload Circle)
   btnCoverToggle.addEventListener('click', () => {
-    if (btnCoverToggle.disabled) return;
+    if (btnCoverToggle.disabled || isPaused) return;
     audio.playUiClick();
     scene.toggleCover();
   });
 
   btnReload.addEventListener('click', () => {
+    if (isPaused) return;
     scene.triggerReload();
   });
 
-  // 14. PC Keyboard Controls
+  // 14. PC Keyboard Controls (including Escape / P for Pause toggle)
   const keyToMove: Record<string, 'up' | 'down' | 'left' | 'right'> = {
     KeyW: 'up',
     ArrowUp: 'up',
@@ -788,6 +812,19 @@ async function bootstrap(): Promise<void> {
 
   window.addEventListener('keydown', (e) => {
     if (!inGameplay || isModalOpen()) return;
+
+    if (e.code === 'Escape' || e.code === 'KeyP') {
+      if (e.repeat) return;
+      if (isPaused) {
+        resumeGame();
+      } else {
+        pauseGame();
+      }
+      return;
+    }
+
+    if (isPaused) return;
+
     if (e.repeat && (e.code === 'KeyC' || e.code === 'KeyE' || e.code === 'KeyR')) {
       return;
     }

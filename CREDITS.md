@@ -7,7 +7,7 @@
 | 企劃・總監 | Sakurai Miyo | 櫻井美代 | 桜井ミヨ | 사쿠라이 미요 | — |
 | 劇本・對白 | Sakurai Miyo | 櫻井美代 | 桜井ミヨ | 사쿠라이 미요 | — |
 | 程式・系統 | Google Antigravity | Google Antigravity | Google Antigravity | Google Antigravity | — |
-| 角色模型 | BlueArchiveModels | BlueArchiveModels | BlueArchiveModels | BlueArchiveModels | <https://github.com/lihaohong6/BlueArchiveModels> |
+| 角色模型 | lihaohong6 ・ kotonbu | lihaohong6 ・ kotonbu | lihaohong6 ・ kotonbu | lihaohong6 ・ kotonbu | <https://github.com/lihaohong6/BlueArchiveModels> / <https://github.com/kotonbu/BlueArchiveModels> |
 | 雜務・除錯 | ArimaniZeon | ArimaniZeon | ArimaniZeon | ArimaniZeon | <https://github.com/ArimaniZeon> |
 
 ---
@@ -19,7 +19,8 @@ All original characters, world settings, and trademarks of *Blue Archive* belong
 ---
 
 ## Community 3D Models (`.glb`)
-- **BlueArchiveModels**: <https://github.com/lihaohong6/BlueArchiveModels>
+- **BlueArchiveModels (`lihaohong6`)**: <https://github.com/lihaohong6/BlueArchiveModels>
+- **BlueArchiveModels (`kotonbu`)**: <https://github.com/kotonbu/BlueArchiveModels>
 - **Blue Archive Wiki — Models**: <https://bluearchive.wiki/wiki/Models>
 
 | Character ID | Model File | Source URL | Author / Contributor | License / Notes |

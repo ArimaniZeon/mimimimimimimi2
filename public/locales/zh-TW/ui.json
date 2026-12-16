@@ -40,6 +40,11 @@
     "skip": "略過",
     "close": "關閉"
   },
+  "pause": {
+    "resume": "回到遊戲",
+    "restart": "重新開局",
+    "returnTitle": "返回標題"
+  },
   "result": {
     "victoryTitle": "大勝利！",
     "mediocreTitle": "勉強過關",
@@ -110,7 +115,7 @@
     "changelogHeading": "更新紀錄",
     "versionLabel": "目前版本",
     "githubAuthor": "開發者 GitHub（ArimaniZeon）",
-    "githubModels": "角色模型專案（BlueArchiveModels）",
+    "githubModels": "角色模型專案（lihaohong6 / kotonbu）",
     "roles": {
       "director": "企劃・總監",
       "scenario": "劇本・對白",
@@ -122,11 +127,12 @@
       "director": "櫻井美代",
       "scenario": "櫻井美代",
       "programming": "Google Antigravity",
-      "models": "BlueArchiveModels",
+      "models": "lihaohong6 ・ kotonbu",
       "qa": "ArimaniZeon"
     }
   },
   "changelog": {
+    "v1_1_0": "取消置頂整條 HUD BAR，改於左上角點擊生命／分數暫停並支援關屏與切換視窗強制暫停，顯示 50% 灰遮罩與三個螢光綠按鈕；結算改為左角色右數據並以 50% HP 區分大勝利／一般；撤去首頁角色強化；更新製作組名單加入 lihaohong6 與 kotonbu 並精簡關於頁。",
     "v1_0_1": "修正 APP 圖示中ミヨ頭上的螢光綠光環造型，精確還原 Miyo.glb 原始四葉捲紋花瓣光環，並加入 GitHub Pages 自動部署與 PWA 快取更新。",
     "v1_0_0": "新增ミヨ 9 項能力升級系統與通關點數結算；取消標靶並新增 AI 敵人砂狼白子（Shiroko.glb）；強制手機橫屏並避開前鏡頭挖孔；重構左下掩體藍鍵／移動球與右下換彈綠鍵／長按瞄準點按射擊圓鍵；加入 PWA 下載至桌面與粉色光環維特利 APP 圖示；於關於畫面加入版本號與更新紀錄。",
     "v0_3_0": "鎖定純 Unlit 無光照著色並移除 Toon Shader；實作完整 Miyo.glb 動作狀態機、圓球搖桿、直覺紅心射擊與音效設定。",

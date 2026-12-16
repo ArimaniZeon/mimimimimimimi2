@@ -77,10 +77,6 @@
             >
               Continue
             </button>
-            <button id="btn-title-upgrade" class="menu-btn menu-btn-upgrade" type="button">
-              <span data-i18n="ui:titleMenu.upgrade">Character Upgrade</span>
-              <span id="title-sp-badge" class="sp-badge hidden">0 SP</span>
-            </button>
             <button
               id="btn-title-settings"
               class="menu-btn"
@@ -113,44 +109,50 @@
       <!-- Floating Combat Feedback near Crosshair -->
       <div id="combat-feedback" class="combat-feedback hidden" aria-live="polite"></div>
 
-      <!-- Gameplay Top HUD (No Miyo Name in Top-Right; Respects Safe-Area Cutouts) -->
-      <header id="hud-top" class="hud-panel hidden">
-        <div class="hud-stats">
-          <div class="stat-pill stat-hp">
-            <span class="stat-label" data-i18n="ui:hud.hp">HP</span>
-            <span id="stat-hp" class="stat-value">100 / 100</span>
-          </div>
-          <div class="stat-pill">
-            <span class="stat-label" data-i18n="ui:hud.score">SCORE</span>
-            <span id="stat-score" class="stat-value">0</span>
-          </div>
-        </div>
+      <!-- Top-Left Clickable HP & Score Cluster (Tap/Click to Pause; No Full Top Bar) -->
+      <button
+        id="hud-status-trigger"
+        class="hud-status-trigger hidden"
+        type="button"
+        aria-label="Pause Game"
+      >
+        <span class="stat-pill stat-hp">
+          <span class="stat-label" data-i18n="ui:hud.hp">HP</span>
+          <span id="stat-hp" class="stat-value">100 / 100</span>
+        </span>
+        <span class="stat-pill">
+          <span class="stat-label" data-i18n="ui:hud.score">SCORE</span>
+          <span id="stat-score" class="stat-value">0</span>
+        </span>
+      </button>
 
-        <!-- Enemy Boss Status Bar (Sunaookami Shiroko) -->
-        <div id="enemy-hud" class="enemy-hud">
-          <div class="enemy-hud-header">
-            <span id="enemy-name" class="enemy-name" data-i18n="ui:characters.shiroko">
-              Sunaookami Shiroko
-            </span>
-            <span id="enemy-hp-text" class="enemy-hp-text">100 / 100</span>
-          </div>
-          <div class="enemy-hp-track">
-            <div id="enemy-hp-fill" class="enemy-hp-fill" style="width: 100%"></div>
-          </div>
+      <!-- Minimal Floating Enemy Boss HP Bar (Top-Right) -->
+      <div id="enemy-hud" class="enemy-hud enemy-hud-floating hidden">
+        <div class="enemy-hud-header">
+          <span id="enemy-name" class="enemy-name" data-i18n="ui:characters.shiroko">
+            Sunaookami Shiroko
+          </span>
+          <span id="enemy-hp-text" class="enemy-hp-text">100 / 100</span>
         </div>
+        <div class="enemy-hp-track">
+          <div id="enemy-hp-fill" class="enemy-hp-fill" style="width: 100%"></div>
+        </div>
+      </div>
 
-        <div class="hud-actions">
-          <button id="btn-story" class="hud-btn" type="button" data-i18n="ui:buttons.story">
-            Story
+      <!-- Pause Overlay (50% Gray Mask + 3 Centered Fluorescent Green Buttons) -->
+      <section id="pause-overlay" class="pause-overlay hidden" role="dialog" aria-modal="true" aria-label="Game Paused">
+        <div class="pause-menu">
+          <button id="btn-pause-resume" class="pause-neon-btn" type="button" data-i18n="ui:pause.resume">
+            Resume Game
           </button>
-          <button id="btn-hud-settings" class="hud-btn" type="button" data-i18n="ui:buttons.settings">
-            Settings
+          <button id="btn-pause-restart" class="pause-neon-btn" type="button" data-i18n="ui:pause.restart">
+            Restart Stage
           </button>
-          <button id="btn-return-title" class="hud-btn" type="button" data-i18n="ui:buttons.title">
-            Title
+          <button id="btn-pause-title" class="pause-neon-btn" type="button" data-i18n="ui:pause.returnTitle">
+            Return to Title
           </button>
         </div>
-      </header>
+      </section>
 
       <!-- System Toast / Banner -->
       <div id="system-toast" class="toast hidden" role="status" aria-live="polite"></div>
@@ -390,14 +392,21 @@
               </div>
               <div class="credit-item">
                 <dt data-i18n="ui:about.roles.models">Character Models</dt>
-                <dd>
+                <dd class="credit-multi-links">
                   <a
                     href="https://github.com/lihaohong6/BlueArchiveModels"
                     target="_blank"
                     rel="noopener noreferrer"
-                    data-i18n="ui:about.members.models"
                   >
-                    BlueArchiveModels
+                    lihaohong6
+                  </a>
+                  <span class="credit-sep">・</span>
+                  <a
+                    href="https://github.com/kotonbu/BlueArchiveModels"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    kotonbu
                   </a>
                 </dd>
               </div>
@@ -427,7 +436,7 @@
                 </a>
               </li>
               <li>
-                <span data-i18n="ui:about.githubModels">3D Models Repository (BlueArchiveModels)</span>
+                <span data-i18n="ui:about.githubModels">3D Models Repositories (BlueArchiveModels)</span>
                 <a
                   href="https://github.com/lihaohong6/BlueArchiveModels"
                   target="_blank"
@@ -435,16 +444,17 @@
                 >
                   https://github.com/lihaohong6/BlueArchiveModels
                 </a>
+                <a
+                  href="https://github.com/kotonbu/BlueArchiveModels"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  https://github.com/kotonbu/BlueArchiveModels
+                </a>
               </li>
             </ul>
           </div>
 
-          <div class="changelog-section">
-            <h3 class="section-heading" data-i18n="ui:about.changelogHeading">Update History</h3>
-            <ul id="about-changelog-list" class="changelog-list"></ul>
-          </div>
-
-          <p id="info-model-status" class="modal-note"></p>
           <p class="legal-text" data-i18n="system:legal.fanWorkNotice"></p>
           <p class="legal-text" data-i18n="system:legal.licenseSummary"></p>
 
@@ -457,7 +467,7 @@
           <!-- Game Version Footer at the Very Bottom of About Modal -->
           <footer class="about-version-footer">
             <span data-i18n="ui:about.versionLabel">Version</span>
-            <strong id="about-version-number">Ver.1-0-1</strong>
+            <strong id="about-version-number">Ver.1-1-0</strong>
           </footer>
         </div>
       </section>
