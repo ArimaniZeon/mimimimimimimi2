@@ -26,10 +26,11 @@ android/local.properties
 *.apk
 *.aab
 
-# Third-party community .glb models (explicitly allow Miyo & Shiroko for the live test site)
+# Third-party community .glb models (explicitly allow active game models for the live test site)
 public/assets/models/characters/*.glb
 !public/assets/models/characters/Miyo.glb
 !public/assets/models/characters/Shiroko.glb
+!public/assets/models/characters/Trinity_Mob.glb
 public/assets/models/characters/*.gltf
 public/assets/models/characters/*.bin
 public/assets/models/weapons/*.glb

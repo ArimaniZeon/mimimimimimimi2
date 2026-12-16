@@ -35,6 +35,9 @@
     "settings": "設定",
     "title": "標題",
     "retry": "再玩一次",
+    "nextStage": "前往關卡選擇",
+    "confirm": "確定",
+    "cancel": "取消",
     "info": "關於",
     "next": "下一句",
     "skip": "略過",
@@ -55,11 +58,32 @@
     "spEarnedLabel": "獲得升級點數",
     "spTotalLabel": "目前可用點數"
   },
+  "stageSelect": {
+    "title": "關卡選擇",
+    "newBadge": "NEW",
+    "clearedBadge": "已通關",
+    "branchBadge": "分歧",
+    "secretBadge": "隱藏",
+    "playCta": "出擊"
+  },
+  "stages": {
+    "stage1": {
+      "title": "日式商店街",
+      "desc": "迎戰街道上共三波出現的三一學生小隊。"
+    },
+    "stage2": {
+      "title": "街頭對決・砂狼白子",
+      "desc": "與砂狼白子在街道展開戰術槍戰對決。"
+    }
+  },
   "upgrade": {
     "title": "角色強化 — 櫻井美代",
     "availableSp": "可用點數",
     "maxBadge": "已滿級",
     "unitDistance": "單位",
+    "saveAndProceed": "確定保存並離開",
+    "confirmTitle": "確認保存強化配點",
+    "confirmMessage": "是否確定保存目前的強化配點並離開進入關卡選擇？（本次使用 {{spent}} 點，剩餘 {{remaining}} 點將保留）",
     "stats": {
       "hp": {
         "name": "HP（生命值）",
@@ -132,6 +156,7 @@
     }
   },
   "changelog": {
+    "v1_2_0": "新增敵人三一學生（Trinity Mob.glb）並改為第一關三波增援戰鬥；新增由最新至最舊排列的關卡選擇頁（預留分歧／隱藏關卡架構）；開新遊戲從頭計算點數、過關自動存檔，並加入強化配點保存確認視窗。",
     "v1_1_1": "修正結算畫面 CSS 優先級與相機偏移，確保數值卡片靠右、左側完整清晰顯示ミヨ 3D 模型；取消敵人名稱與血條，改為左上角顯示ミヨ與血條（點擊暫停）、右上角顯示分數。",
     "v1_1_0": "取消置頂整條 HUD BAR，改於左上角點擊生命／分數暫停並支援關屏與切換視窗強制暫停，顯示 50% 灰遮罩與三個螢光綠按鈕；結算改為左角色右數據並以 50% HP 區分大勝利／一般；撤去首頁角色強化；更新製作組名單加入 lihaohong6 與 kotonbu 並精簡關於頁。",
     "v1_0_1": "修正 APP 圖示中ミヨ頭上的螢光綠光環造型，精確還原 Miyo.glb 原始四葉捲紋花瓣光環，並加入 GitHub Pages 自動部署與 PWA 快取更新。",
@@ -142,6 +167,7 @@
   },
   "characters": {
     "miyo": "櫻井美代",
+    "trinityMob": "三一學生",
     "shiroko": "砂狼白子"
   },
   "modal": {

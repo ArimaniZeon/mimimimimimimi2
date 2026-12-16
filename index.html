@@ -256,11 +256,35 @@
             <button id="btn-result-retry" class="hud-btn primary" type="button" data-i18n="ui:buttons.retry">
               Play Again
             </button>
+            <button id="btn-result-stages" class="hud-btn primary hidden" type="button" data-i18n="ui:buttons.nextStage">
+              Stage Select
+            </button>
           </div>
         </div>
       </section>
 
-      <!-- Character Upgrade Modal (Miyo 9-Stat Progression) -->
+      <!-- Stage Select Overlay (Newest at TOP -> Oldest at BOTTOM; Branch & Secret Ready) -->
+      <section id="stage-select-overlay" class="overlay modal-center hidden" role="dialog" aria-modal="true">
+        <div class="modal-box modal-box-wide stage-select-box">
+          <div class="stage-select-header">
+            <h2 class="modal-title stage-select-title" data-i18n="ui:stageSelect.title">Stage Select</h2>
+            <div class="upgrade-sp-pill">
+              <span data-i18n="ui:upgrade.availableSp">Available Points</span>
+              <strong id="stage-select-sp">0</strong>
+            </div>
+          </div>
+
+          <div id="stage-select-list" class="stage-list"></div>
+
+          <div class="modal-actions">
+            <button id="btn-stage-select-title" class="hud-btn" type="button" data-i18n="ui:pause.returnTitle">
+              Return to Title
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Character Upgrade Modal (Draft Allocation + Confirm Save Dialog) -->
       <section id="upgrade-overlay" class="overlay modal-center hidden" role="dialog" aria-modal="true">
         <div class="modal-box modal-box-wide upgrade-modal-box">
           <div class="upgrade-header">
@@ -274,8 +298,24 @@
           <div id="upgrade-list" class="upgrade-grid"></div>
 
           <div class="modal-actions">
-            <button id="btn-upgrade-close" class="hud-btn primary" type="button" data-i18n="ui:buttons.close">
-              Close
+            <button id="btn-upgrade-confirm" class="hud-btn primary" type="button" data-i18n="ui:upgrade.saveAndProceed">
+              Confirm &amp; Proceed
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Upgrade Save Confirmation Dialog -->
+      <section id="confirm-upgrade-overlay" class="overlay modal-center confirm-overlay hidden" role="dialog" aria-modal="true">
+        <div class="modal-box confirm-box">
+          <h2 class="modal-title" data-i18n="ui:upgrade.confirmTitle">Confirm Save</h2>
+          <p id="confirm-upgrade-message" class="confirm-message"></p>
+          <div class="modal-actions">
+            <button id="btn-confirm-cancel" class="hud-btn" type="button" data-i18n="ui:buttons.cancel">
+              Cancel
+            </button>
+            <button id="btn-confirm-ok" class="hud-btn primary" type="button" data-i18n="ui:buttons.confirm">
+              Confirm
             </button>
           </div>
         </div>
@@ -459,7 +499,7 @@
           <!-- Game Version Footer at the Very Bottom of About Modal -->
           <footer class="about-version-footer">
             <span data-i18n="ui:about.versionLabel">Version</span>
-            <strong id="about-version-number">Ver.1-1-1</strong>
+            <strong id="about-version-number">Ver.1-2-0</strong>
           </footer>
         </div>
       </section>

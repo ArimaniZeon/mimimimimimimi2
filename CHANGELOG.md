@@ -4,6 +4,11 @@ Version format: **`Ver.X-Y-Z`** (`X` = Major update, `Y` = Minor feature update,
 
 ---
 
+## Ver.1-2-0 (2026-12-16) — Minor Update
+- **New Enemy & Stage 1 Three-Wave System**: Imported `Trinity Mob.glb` (HP 10, ATK 20, Crit 5%/50%, Speed 1x, Evasion 10%, Defense 5%, Ammo 30, Range 20) with `SkeletonUtils.clone` multi-instance support. Stage 1 (Japanese Street) now features 3 waves of Trinity Mobs (Wave 1: 1 across street; Wave 2: 2 sequential reinforcements at Wave 1 spawn; Wave 3: 3 simultaneous reinforcements from both ends of the street, 2+1).
+- **Stage Select & Extensible Progression**: Added Stage Select screen ordered newest-to-oldest (unlocking Stage 2 vs Sunaookami Shiroko only after clearing Stage 1), with built-in architecture for future branching and hidden/secret stages. Continue goes directly to Stage Select once a stage is cleared.
+- **Skill Points Persistence & Confirmation Flow**: New Game resets all progression from scratch; completing a stage auto-saves immediately; unused Skill Points carry over; Upgrade screen now asks for explicit save confirmation before committing, re-saving, and advancing to the Stage Select page.
+
 ## Ver.1-1-1 (2026-12-16) — Patch Fix
 - **Result Screen CSS Cascade & Camera Framing Fix**: Fixed `.overlay` overriding `.result-overlay` so the result card is strictly pushed to the right half without blurring the left side, and parallel-trucked the result showcase camera so Miyo's 3D model stands clearly in the open left space on all aspect ratios.
 - **In-Game HUD Update**: Removed enemy name and HP bar completely; top-left now displays Miyo's name and HP bar (clickable to pause), and top-right displays Score.

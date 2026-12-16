@@ -35,6 +35,9 @@
     "settings": "設定",
     "title": "タイトル",
     "retry": "もう一度",
+    "nextStage": "ステージ選択",
+    "confirm": "確定",
+    "cancel": "キャンセル",
     "info": "情報",
     "next": "次へ",
     "skip": "スキップ",
@@ -55,11 +58,32 @@
     "spEarnedLabel": "獲得スキルポイント",
     "spTotalLabel": "所持スキルポイント"
   },
+  "stageSelect": {
+    "title": "ステージ選択",
+    "newBadge": "NEW",
+    "clearedBadge": "クリア済",
+    "branchBadge": "分岐",
+    "secretBadge": "隠し",
+    "playCta": "出撃"
+  },
+  "stages": {
+    "stage1": {
+      "title": "日本の商店街",
+      "desc": "商店街に出現する全3ウェーブのトリモブ部隊を撃破せよ。"
+    },
+    "stage2": {
+      "title": "市街戦・砂狼シロコ",
+      "desc": "砂狼シロコとのタクティカル市街戦に挑む。"
+    }
+  },
   "upgrade": {
     "title": "キャラクター強化 — 桜井ミヨ",
     "availableSp": "残りポイント",
     "maxBadge": "MAX",
     "unitDistance": "u",
+    "saveAndProceed": "保存して進む",
+    "confirmTitle": "強化の保存確認",
+    "confirmMessage": "現在のポイント配分を保存してステージ選択へ進みますか？（今回消費: {{spent}} pt ／ 残り保持: {{remaining}} pt）",
     "stats": {
       "hp": {
         "name": "HP（体力）",
@@ -132,6 +156,7 @@
     }
   },
   "changelog": {
+    "v1_2_0": "新敵「トリモブ（Trinity Mob.glb）」とステージ1の3ウェーブ戦闘を実装。最新順ステージ選択（分岐・隠しステージ対応）、ニューゲーム初期化、クリア時オートセーブ、強化保存確認ダイアログを追加。",
     "v1_1_1": "リザルト画面のCSS優先度とカメラ配置を修正し、右側に成績カード・左側にミヨの3Dモデルを鮮明に表示。敵の名前とHPバーを廃止し、左上にミヨとHPバー（押下で一時停止）、右上にスコアを配置。",
     "v1_1_0": "上部フル幅HUDバーを廃止し、左上HP・スコア押下で一時停止（50%グレー遮蔽＋中央蛍光緑ボタン3種、スリープやアプリ切替時の強制一時停止に対応）。リザルトを左キャラ右データ配置・HP50%判定に変更。タイトル画面の強化ボタンを撤去し、クレジットに lihaohong6 と kotonbu を明記。",
     "v1_0_1": "アプリアイコン内の桜井ミヨのヘイローを Miyo.glb 本来の花紋デザインへ正確に修正し、GitHub Pages 自動デプロイと PWA キャッシュ更新を追加。",
@@ -142,6 +167,7 @@
   },
   "characters": {
     "miyo": "桜井ミヨ",
+    "trinityMob": "トリモブ",
     "shiroko": "砂狼シロコ"
   },
   "modal": {

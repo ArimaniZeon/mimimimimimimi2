@@ -5,11 +5,17 @@ import type { ViewportMetrics } from '../core/OrientationManager';
 import {
   computeMiyoStats,
   createDefaultUpgradeLevels,
+  ENEMY_STATS_BY_ID,
   getSkillPointsForRank,
   resolveHitDamage,
-  SHIROKO_ENEMY_STATS,
   type CombatantStats,
+  type EnemyArchetypeId,
 } from '../core/CombatStats';
+import {
+  getStageById,
+  type StageDefinition,
+  type WaveEnemySpawn,
+} from '../core/StageRegistry';
 import type { LoadedCharacter } from './ModelLoader';
 import {
   buildJapaneseStreetMap,
@@ -37,13 +43,12 @@ export interface CombatFeedbackEvent {
 }
 
 export interface StageResultSummary {
+  stageId: string;
   rank: ResultRank;
   score: number;
   hits: number;
   hp: number;
   maxHp: number;
-  enemyHp: number;
-  enemyMaxHp: number;
   earnedSkillPoints: number;
 }
 
@@ -53,25 +58,15 @@ export interface ShooterStateSnapshot {
   ammo: number;
 }
 
-export interface EnemyHudState {
-  hp: number;
-  maxHp: number;
-  ammo: number;
-  maxAmmo: number;
-  reloading: boolean;
-  inCover: boolean;
-  alive: boolean;
-}
-
 export interface ShooterCallbacks {
   onAmmoChange: (ammo: number, maxAmmo: number, reloading: boolean, coolingDown: boolean) => void;
   onHpChange: (hp: number, maxHp: number) => void;
-  onEnemyHudChange: (state: EnemyHudState) => void;
   onScoreChange: (score: number, hits: number) => void;
   onCoverChange: (inCover: boolean) => void;
   onCoverProximityChange: (canUseCover: boolean) => void;
   onShotFired: () => void;
   onEnemyShotFired: () => void;
+  onWaveStart: (waveNumber: number, totalWaves: number, bannerKey?: string) => void;
   onCombatFeedback: (event: CombatFeedbackEvent) => void;
   onPlayerDamaged: (hp: number, maxHp: number) => void;
   onReloadStart: () => void;
@@ -95,6 +90,8 @@ type ActionPhase =
 
 interface EnemyBolt {
   mesh: THREE.Mesh;
+  attackerStats: CombatantStats;
+  attackerCover: CoverSpot | null;
   velocity: THREE.Vector3;
   traveled: number;
   maxRange: number;
@@ -107,6 +104,8 @@ interface TracerBeam {
 }
 
 interface EnemyRuntime {
+  uid: number;
+  archetypeId: EnemyArchetypeId;
   anchor: THREE.Group;
   hitbox: THREE.Mesh;
   character: LoadedCharacter | null;
@@ -125,6 +124,12 @@ interface EnemyRuntime {
   moveGoal: THREE.Vector3 | null;
   pendingCover: CoverSpot | null;
   strafeSign: number;
+  removed: boolean;
+}
+
+interface PendingEnemySpawn {
+  spec: WaveEnemySpawn;
+  remainingSec: number;
 }
 
 const PLAYER_RADIUS = 0.36;
@@ -150,7 +155,15 @@ export class ShooterScene {
   private streetMap: StreetMapData;
   private playerAnchor = new THREE.Group();
   private activeCharacter: LoadedCharacter | null = null;
-  private enemy: EnemyRuntime;
+
+  // Multi-enemy & Wave Management
+  private currentStage: StageDefinition = getStageById('stage-1');
+  private currentWaveIndex = 0;
+  private nextEnemyUid = 1;
+  private enemies: EnemyRuntime[] = [];
+  private pendingSpawns: PendingEnemySpawn[] = [];
+  private enemySpawner: ((enemyId: EnemyArchetypeId) => LoadedCharacter | null) | null = null;
+
   private enemyBolts: EnemyBolt[] = [];
   private tracers: TracerBeam[] = [];
 
@@ -226,44 +239,6 @@ export class ShooterScene {
     this.playerAnchor.position.set(0, 0, 5.5);
     this.scene.add(this.playerAnchor);
 
-    // Initialize AI Enemy Container & Hitbox (Sunaookami Shiroko)
-    const enemyAnchor = new THREE.Group();
-    enemyAnchor.name = 'enemy:shiroko';
-    enemyAnchor.position.set(0.6, 0, -20.5);
-    enemyAnchor.visible = false;
-
-    const hitboxMat = new THREE.MeshBasicMaterial({
-      visible: false,
-      transparent: true,
-      opacity: 0,
-    });
-    const hitbox = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 1.56, 12), hitboxMat);
-    hitbox.position.set(0, 0.78, 0);
-    hitbox.name = 'enemy_hitbox';
-    enemyAnchor.add(hitbox);
-    this.scene.add(enemyAnchor);
-
-    this.enemy = {
-      anchor: enemyAnchor,
-      hitbox,
-      character: null,
-      stats: { ...SHIROKO_ENEMY_STATS },
-      hp: SHIROKO_ENEMY_STATS.maxHp,
-      ammo: SHIROKO_ENEMY_STATS.maxAmmo,
-      facingYaw: Math.PI,
-      phase: 'idle',
-      phaseTimer: 0,
-      shotFiredThisPhase: false,
-      bufferedNextShot: false,
-      inCover: false,
-      activeCover: null,
-      burstRemaining: 0,
-      decisionTimer: 0.7,
-      moveGoal: null,
-      pendingCover: null,
-      strafeSign: 1,
-    };
-
     this.bindPointerControls();
     this.emitHudState();
   }
@@ -282,7 +257,12 @@ export class ShooterScene {
   destroy(): void {
     window.cancelAnimationFrame(this.rafId);
     this.exitPointerLock();
+    this.clearAllEnemies();
     this.renderer.dispose();
+  }
+
+  setEnemySpawner(spawner: (enemyId: EnemyArchetypeId) => LoadedCharacter | null): void {
+    this.enemySpawner = spawner;
   }
 
   setPlayerStats(nextStats: CombatantStats): void {
@@ -320,15 +300,6 @@ export class ShooterScene {
     }
   }
 
-  setEnemyCharacter(character: LoadedCharacter): void {
-    if (this.enemy.character) {
-      this.enemy.anchor.remove(this.enemy.character.root);
-    }
-    this.enemy.character = character;
-    this.enemy.anchor.add(character.root);
-    character.animator?.playClip('Normal_Idle', { loop: true, fadeSec: 0 });
-  }
-
   setPaused(paused: boolean): void {
     this.paused = paused;
     if (paused) {
@@ -338,7 +309,6 @@ export class ShooterScene {
       this.hasHoverPos = false;
       this.exitPointerLock();
     } else {
-      // Flush accumulated clock delta so resuming has zero dt spike
       this.clock.getDelta();
     }
   }
@@ -356,13 +326,13 @@ export class ShooterScene {
       this.exitPointerLock();
       this.clearAllInputs();
       this.clearProjectiles();
+      this.clearAllEnemies();
       this.inCover = false;
       this.activeCover = null;
       this.phase = 'idle';
       this.playerAnchor.position.set(0, 0, 5.5);
       this.playerAnchor.rotation.set(0, 0, 0);
       this.characterFacingYaw = 0;
-      this.enemy.anchor.visible = false;
       this.activeCharacter?.animator?.playClip('Victory_Start', { loop: true, fadeSec: 0.2 });
       this.callbacks.onCoverChange(false);
       this.callbacks.onCoverProximityChange(false);
@@ -372,12 +342,12 @@ export class ShooterScene {
       this.exitPointerLock();
       this.clearAllInputs();
       this.clearProjectiles();
+      this.clearAllEnemies();
       this.inCover = false;
       this.activeCover = null;
       this.playerAnchor.position.set(0, 0, 5.5);
       this.playerAnchor.rotation.set(0, 0, 0);
       this.characterFacingYaw = 0;
-      this.enemy.anchor.visible = false;
       this.resultRank = rank ?? 'victory';
       const clipName =
         this.resultRank === 'victory'
@@ -392,12 +362,14 @@ export class ShooterScene {
       });
     } else {
       this.idleTimer = 0;
-      this.enemy.anchor.visible = true;
       this.enterPhase('idle');
     }
   }
 
-  resetProgress(initial?: Partial<ShooterStateSnapshot>): void {
+  startStage(stage: StageDefinition, initial?: Partial<ShooterStateSnapshot>): void {
+    this.currentStage = stage;
+    this.currentWaveIndex = 0;
+
     this.score = initial?.score ?? 0;
     this.hits = initial?.hits ?? 0;
     this.hp = this.playerStats.maxHp;
@@ -411,16 +383,23 @@ export class ShooterScene {
     this.cameraYaw = 0;
     this.cameraPitch = -0.04;
     this.characterFacingYaw = 0;
-    this.playerAnchor.position.set(0, 0, 5.5);
+    this.playerAnchor.position.set(stage.playerSpawn.x, 0, stage.playerSpawn.z);
     this.playerAnchor.rotation.set(0, 0, 0);
-    this.clearProjectiles();
 
-    this.resetEnemyState();
+    this.clearProjectiles();
+    this.clearAllEnemies();
 
     this.enterPhase('idle');
     this.callbacks.onCoverChange(false);
     this.callbacks.onCoverProximityChange(false);
     this.emitHudState();
+
+    // Begin Wave 1 simultaneously with Miyo!
+    this.startWave(0);
+  }
+
+  getCurrentStageId(): string {
+    return this.currentStage.id;
   }
 
   getStateSnapshot(): ShooterStateSnapshot {
@@ -456,13 +435,6 @@ export class ShooterScene {
     this.stickMove.y = THREE.MathUtils.clamp(y, -1, 1);
   }
 
-  /**
-   * Unified Fire Command:
-   * - If ammo === 0 -> triggers Normal_Reload / Kneel_Reload
-   * - If in attack_delay (shell ejection CD) -> buffers next shot to loop back into Attack_Ing
-   * - If idle / move / move_end / kneel_idle / cover_enter / attack_end -> starts Attack_Start -> Attack_Ing -> Attack_Delay
-   * - Blocked during reload / death / attack_start / attack_ing
-   */
   triggerFire(): void {
     if (this.sceneMode !== 'playing' || this.paused) return;
     if (this.phase === 'death' || this.phase === 'reload') return;
@@ -488,10 +460,6 @@ export class ShooterScene {
     this.enterPhase('attack_start');
   }
 
-  /**
-   * Manual Reload Command (allowed anytime when ammo < maxAmmo and not already reloading/dead).
-   * Reload is a hard CD state: player cannot shoot and cannot move until complete.
-   */
   triggerReload(): void {
     if (this.sceneMode !== 'playing' || this.paused) return;
     if (this.phase === 'death' || this.phase === 'reload') return;
@@ -501,10 +469,6 @@ export class ShooterScene {
     this.startReload();
   }
 
-  /**
-   * Toggle Cover (Move_End_Kneel -> Kneel_Idle) or Stand Up.
-   * Only activates when near a cover object (or already inside cover to stand up).
-   */
   toggleCover(): void {
     if (this.sceneMode !== 'playing' || this.paused) return;
     if (this.phase === 'death' || this.phase === 'reload') return;
@@ -520,18 +484,16 @@ export class ShooterScene {
     }
 
     const nearest = this.findNearestCover(this.playerAnchor.position, COVER_DETECT_DISTANCE);
-    if (!nearest) {
-      // Not near any cover -> button is inactive and does nothing
-      return;
-    }
+    if (!nearest) return;
 
     this.registerActivity();
     this.inCover = true;
     this.activeCover = nearest;
     this.bufferedNextShot = false;
 
-    // Position safely on the cover side opposite to Shiroko
-    const hideSign = this.enemy.anchor.position.z <= nearest.center.z ? 1 : -1;
+    const threat = this.findClosestAliveEnemy(this.playerAnchor.position);
+    const threatZ = threat ? threat.anchor.position.z : nearest.center.z - 10;
+    const hideSign = threatZ <= nearest.center.z ? 1 : -1;
     const clampedX = THREE.MathUtils.clamp(
       this.playerAnchor.position.x,
       nearest.center.x - nearest.halfWidth + 0.25,
@@ -553,7 +515,7 @@ export class ShooterScene {
 
   requestDesktopPointerLock(): void {
     const isFinePointer = window.matchMedia?.('(pointer: fine)').matches ?? false;
-    if (!isFinePointer || this.sceneMode !== 'playing' || this.inputBlocked) return;
+    if (!isFinePointer || this.sceneMode !== 'playing' || this.inputBlocked || this.paused) return;
     const canvas = this.renderer.domElement;
     if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
       try {
@@ -575,7 +537,7 @@ export class ShooterScene {
   }
 
   applyLookDelta(dx: number, dy: number, isTouch = false): void {
-    if (this.sceneMode !== 'playing' || this.inputBlocked) return;
+    if (this.sceneMode !== 'playing' || this.inputBlocked || this.paused) return;
     if (dx === 0 && dy === 0) return;
     this.registerActivity();
     const sens = isTouch ? 0.0046 : 0.0026;
@@ -583,27 +545,126 @@ export class ShooterScene {
     this.cameraPitch = THREE.MathUtils.clamp(this.cameraPitch - dy * sens, -0.5, 0.45);
   }
 
-  private resetEnemyState(): void {
-    this.enemy.stats = { ...SHIROKO_ENEMY_STATS };
-    this.enemy.hp = SHIROKO_ENEMY_STATS.maxHp;
-    this.enemy.ammo = SHIROKO_ENEMY_STATS.maxAmmo;
-    this.enemy.inCover = false;
-    this.enemy.activeCover = null;
-    this.enemy.bufferedNextShot = false;
-    this.enemy.shotFiredThisPhase = false;
-    this.enemy.burstRemaining = 0;
-    this.enemy.decisionTimer = 0.65;
-    this.enemy.moveGoal = null;
-    this.enemy.pendingCover = null;
-    this.enemy.strafeSign = Math.random() < 0.5 ? -1 : 1;
+  // =========================================================================
+  // Wave Spawning & Multi-Enemy Lifecycle
+  // =========================================================================
+  private startWave(waveIndex: number): void {
+    const wave = this.currentStage.waves[waveIndex];
+    if (!wave) return;
 
-    // Spawn Shiroko downrange on the Japanese street (approx. 25 units away)
-    this.enemy.anchor.position.set(0.6, 0, -19.5);
-    this.enemy.facingYaw = Math.PI;
-    this.enemy.anchor.rotation.set(0, this.enemy.facingYaw, 0);
-    this.syncEnemyHitbox();
-    this.enterEnemyPhase('idle');
-    this.emitEnemyHud();
+    this.currentWaveIndex = waveIndex;
+    this.pendingSpawns = [];
+
+    for (const spawn of wave.spawns) {
+      const delay = Math.max(0, spawn.delaySec ?? 0);
+      if (delay <= 0.001) {
+        this.spawnEnemyFromSpec(spawn);
+      } else {
+        this.pendingSpawns.push({ spec: spawn, remainingSec: delay });
+      }
+    }
+
+    this.callbacks.onWaveStart(wave.waveNumber, this.currentStage.waves.length, wave.bannerKey);
+  }
+
+  private spawnEnemyFromSpec(spec: WaveEnemySpawn): void {
+    const uid = this.nextEnemyUid++;
+    const stats = { ...ENEMY_STATS_BY_ID[spec.enemyId] };
+
+    const anchor = new THREE.Group();
+    anchor.name = `enemy:${spec.enemyId}:${uid}`;
+    anchor.position.set(spec.x, 0, spec.z);
+
+    // Ensure sequential spawns at the exact same coordinates don't perfectly overlap
+    for (const existing of this.enemies) {
+      if (existing.phase === 'death') continue;
+      if (existing.anchor.position.distanceTo(anchor.position) < 1.0) {
+        anchor.position.x = THREE.MathUtils.clamp(
+          anchor.position.x + (uid % 2 === 0 ? 1.15 : -1.15),
+          this.streetMap.bounds.minX + 1.2,
+          this.streetMap.bounds.maxX - 1.2,
+        );
+      }
+    }
+
+    const hitboxMat = new THREE.MeshBasicMaterial({
+      visible: false,
+      transparent: true,
+      opacity: 0,
+    });
+    const hitbox = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 1.56, 12), hitboxMat);
+    hitbox.position.set(0, 0.78, 0);
+    hitbox.userData.enemyUid = uid;
+    anchor.add(hitbox);
+
+    const character = this.enemySpawner ? this.enemySpawner(spec.enemyId) : null;
+    if (character) {
+      anchor.add(character.root);
+    }
+
+    const toPlayerX = this.playerAnchor.position.x - anchor.position.x;
+    const toPlayerZ = this.playerAnchor.position.z - anchor.position.z;
+    const facingYaw = Math.atan2(-toPlayerX, -toPlayerZ);
+    anchor.rotation.set(0, facingYaw, 0);
+
+    this.scene.add(anchor);
+
+    const runtime: EnemyRuntime = {
+      uid,
+      archetypeId: spec.enemyId,
+      anchor,
+      hitbox,
+      character,
+      stats,
+      hp: stats.maxHp,
+      ammo: stats.maxAmmo,
+      facingYaw,
+      phase: 'idle',
+      phaseTimer: 0,
+      shotFiredThisPhase: false,
+      bufferedNextShot: false,
+      inCover: false,
+      activeCover: null,
+      burstRemaining: 0,
+      decisionTimer: 0.45 + Math.random() * 0.45,
+      moveGoal: null,
+      pendingCover: null,
+      strafeSign: uid % 2 === 0 ? 1 : -1,
+      removed: false,
+    };
+
+    this.enemies.push(runtime);
+    this.syncEnemyHitbox(runtime);
+    this.enterEnemyPhase(runtime, 'idle');
+  }
+
+  private removeEnemyAt(index: number): void {
+    const e = this.enemies[index];
+    this.scene.remove(e.anchor);
+    e.hitbox.geometry.dispose();
+    (e.hitbox.material as THREE.Material).dispose();
+    this.enemies.splice(index, 1);
+  }
+
+  private clearAllEnemies(): void {
+    this.pendingSpawns = [];
+    for (let i = this.enemies.length - 1; i >= 0; i -= 1) {
+      this.removeEnemyAt(i);
+    }
+  }
+
+  private findClosestAliveEnemy(pos: THREE.Vector3): EnemyRuntime | null {
+    let best: EnemyRuntime | null = null;
+    let bestDist = Infinity;
+    for (const e of this.enemies) {
+      if (e.hp <= 0 || e.phase === 'death') continue;
+      const d = e.anchor.position.distanceTo(pos);
+      if (d < bestDist) {
+        bestDist = d;
+        best = e;
+      }
+    }
+    return best;
   }
 
   private startReload(): void {
@@ -705,8 +766,7 @@ export class ShooterScene {
     this.emitAmmoState();
   }
 
-  private enterEnemyPhase(next: ActionPhase): void {
-    const e = this.enemy;
+  private enterEnemyPhase(e: EnemyRuntime, next: ActionPhase): void {
     e.phase = next;
     e.shotFiredThisPhase = false;
     const anim = e.character?.animator;
@@ -795,12 +855,10 @@ export class ShooterScene {
         break;
     }
 
-    this.syncEnemyHitbox();
-    this.emitEnemyHud();
+    this.syncEnemyHitbox(e);
   }
 
-  private syncEnemyHitbox(): void {
-    const e = this.enemy;
+  private syncEnemyHitbox(e: EnemyRuntime): void {
     const isLowCrouch =
       e.inCover &&
       (e.phase === 'kneel_idle' || e.phase === 'cover_enter' || e.phase === 'reload');
@@ -850,8 +908,8 @@ export class ShooterScene {
       }
     }
 
-    if (this.enemy.character?.animator && this.enemy.anchor.visible) {
-      this.enemy.character.animator.update(dt);
+    for (const enemy of this.enemies) {
+      enemy.character?.animator?.update(dt);
     }
 
     this.updateTracers(dt);
@@ -867,8 +925,8 @@ export class ShooterScene {
     const move = this.getCombinedMoveVector();
     const isMovingInput = move.mag > 0.1;
 
-    // 1. Update AI Enemy (Sunaookami Shiroko) & Enemy Projectiles
-    this.updateEnemyAI(dt);
+    // 1. Update Wave Director, All Active Enemies & Enemy Projectiles
+    this.updateWaveAndEnemies(dt);
     this.updateEnemyBolts(dt);
 
     if (this.sceneMode !== 'playing') return;
@@ -883,7 +941,6 @@ export class ShooterScene {
     }
 
     if (this.phase === 'reload') {
-      // Reload CD: cannot shoot AND cannot move!
       this.phaseTimer -= dt;
       if (this.phaseTimer <= 0) {
         this.ammo = this.playerStats.maxAmmo;
@@ -968,7 +1025,6 @@ export class ShooterScene {
       return;
     }
 
-    // Movement & Kneel / Idle / Standby
     if (isMovingInput) {
       this.registerActivity();
 
@@ -1003,7 +1059,6 @@ export class ShooterScene {
 
     this.playerAnchor.rotation.y = this.characterFacingYaw;
 
-    // Cover button enabled state: active when near cover OR already inside cover
     const canUseCover =
       this.inCover || this.findNearestCover(this.playerAnchor.position, COVER_DETECT_DISTANCE) !== null;
     if (canUseCover !== this.nearCoverState) {
@@ -1033,7 +1088,6 @@ export class ShooterScene {
     this.callbacks.onShotFired();
     this.triggerHaptic(ImpactStyle.Light);
 
-    // Subtle recoil kick
     this.cameraPitch = Math.min(0.42, this.cameraPitch + 0.012);
 
     const muzzleHeight = this.inCover ? 0.96 : 1.16;
@@ -1043,7 +1097,6 @@ export class ShooterScene {
     );
     const startPoint = this.playerAnchor.position.clone().add(muzzleOffset);
 
-    // Raycast strictly capped by Miyo's Max Range stat!
     this.raycaster.setFromCamera(this.screenCenter, this.camera);
     this.raycaster.near = 0.2;
     this.raycaster.far = this.playerStats.maxRange;
@@ -1052,8 +1105,12 @@ export class ShooterScene {
     const rayDir = this.raycaster.ray.direction;
     let endPoint = rayOrigin.clone().addScaledVector(rayDir, this.playerStats.maxRange);
 
-    if (this.enemy.hp > 0 && this.enemy.phase !== 'death') {
-      const hitsInRange = this.raycaster.intersectObject(this.enemy.hitbox, false);
+    const aliveHitboxes = this.enemies
+      .filter((e) => e.hp > 0 && e.phase !== 'death')
+      .map((e) => e.hitbox);
+
+    if (aliveHitboxes.length > 0) {
+      const hitsInRange = this.raycaster.intersectObjects(aliveHitboxes, false);
 
       if (hitsInRange.length > 0) {
         const hit = hitsInRange[0];
@@ -1078,13 +1135,16 @@ export class ShooterScene {
             });
           } else {
             endPoint = hit.point.clone();
-            this.handleEnemyHit();
+            const uid = hit.object.userData.enemyUid as number | undefined;
+            const enemy = this.enemies.find((e) => e.uid === uid);
+            if (enemy) {
+              this.handleEnemyHit(enemy);
+            }
           }
         }
       } else {
-        // Check if aiming right on Shiroko beyond Miyo's maxRange for helpful feedback
         this.raycaster.far = 160;
-        const farHits = this.raycaster.intersectObject(this.enemy.hitbox, false);
+        const farHits = this.raycaster.intersectObjects(aliveHitboxes, false);
         if (farHits.length > 0) {
           const actualDist = Math.round(startPoint.distanceTo(farHits[0].point));
           this.callbacks.onCombatFeedback({
@@ -1101,11 +1161,9 @@ export class ShooterScene {
     this.spawnTracer(startPoint, endPoint, 0xffd27d);
   }
 
-  private handleEnemyHit(): void {
-    const e = this.enemy;
+  private handleEnemyHit(e: EnemyRuntime): void {
     if (e.hp <= 0 || e.phase === 'death') return;
 
-    // Check if Shiroko is crouched safely behind cover
     const shieldedByCover =
       e.inCover &&
       e.activeCover !== null &&
@@ -1127,69 +1185,98 @@ export class ShooterScene {
     this.hits += 1;
     this.score += res.damage * 10 + (res.crit ? 50 : 0);
     this.callbacks.onScoreChange(this.score, this.hits);
-    this.emitEnemyHud();
     this.triggerHaptic(res.crit ? ImpactStyle.Heavy : ImpactStyle.Medium);
 
     const kind: CombatFeedbackKind = res.crit ? 'crit' : res.guarded ? 'guard' : 'hit';
     this.callbacks.onCombatFeedback({ target: 'enemy', kind, damage: res.damage });
 
     if (e.hp <= 0) {
+      this.score += 100; // Defeat bonus
+      this.callbacks.onScoreChange(this.score, this.hits);
       e.inCover = false;
       e.activeCover = null;
       e.bufferedNextShot = false;
       e.burstRemaining = 0;
-      this.enterEnemyPhase('death');
+      this.enterEnemyPhase(e, 'death');
     }
   }
 
   // =========================================================================
-  // Sunaookami Shiroko AI Controller (Same GLB Action State Machine as Miyo!)
+  // Multi-Enemy AI & Wave Progression Director
   // =========================================================================
-  private updateEnemyAI(dt: number): void {
-    const e = this.enemy;
-    if (!e.anchor.visible) return;
+  private updateWaveAndEnemies(dt: number): void {
+    // 1. Spawn any delayed sequential reinforcements for the current wave
+    for (let i = this.pendingSpawns.length - 1; i >= 0; i -= 1) {
+      const pending = this.pendingSpawns[i];
+      pending.remainingSec -= dt;
+      if (pending.remainingSec <= 0) {
+        this.pendingSpawns.splice(i, 1);
+        this.spawnEnemyFromSpec(pending.spec);
+      }
+    }
 
+    // 2. Update every active enemy on the street
+    for (let i = this.enemies.length - 1; i >= 0; i -= 1) {
+      const e = this.enemies[i];
+      this.updateSingleEnemyAI(e, dt);
+      if (e.removed) {
+        this.removeEnemyAt(i);
+      }
+    }
+
+    // 3. Wave completion check (only after all enemies in wave died & finished death animation)
+    if (
+      this.sceneMode === 'playing' &&
+      this.phase !== 'death' &&
+      this.enemies.length === 0 &&
+      this.pendingSpawns.length === 0
+    ) {
+      if (this.currentWaveIndex + 1 < this.currentStage.waves.length) {
+        this.startWave(this.currentWaveIndex + 1);
+      } else {
+        const hpRatio = this.hp / Math.max(1, this.playerStats.maxHp);
+        const rank: ResultRank = hpRatio > 0.5 ? 'victory' : 'mediocre';
+        this.finishStage(rank);
+      }
+    }
+  }
+
+  private updateSingleEnemyAI(e: EnemyRuntime, dt: number): void {
     const toPlayer = new THREE.Vector3().subVectors(this.playerAnchor.position, e.anchor.position);
     toPlayer.y = 0;
     const distToPlayer = toPlayer.length();
     const yawToPlayer = Math.atan2(-toPlayer.x, -toPlayer.z);
 
-    // 1. Death phase -> wait for Vital_Death clip then complete stage!
     if (e.phase === 'death') {
       e.phaseTimer -= dt;
-      if (e.phaseTimer <= 0 && this.sceneMode === 'playing') {
-        const hpRatio = this.hp / Math.max(1, this.playerStats.maxHp);
-        const rank: ResultRank = hpRatio > 0.5 ? 'victory' : 'mediocre';
-        this.finishStage(rank);
+      if (e.phaseTimer <= 0) {
+        e.removed = true;
       }
       return;
     }
 
-    // If Miyo is already dead, Shiroko stops attacking
     if (this.phase === 'death') {
       if (e.phase !== 'idle') {
-        this.enterEnemyPhase('idle');
+        this.enterEnemyPhase(e, 'idle');
       }
       return;
     }
 
-    // 2. Reload phase (hard CD: cannot move or shoot until complete!)
     if (e.phase === 'reload') {
       e.phaseTimer -= dt;
       if (e.phaseTimer <= 0) {
         e.ammo = e.stats.maxAmmo;
-        this.enterEnemyPhase(e.inCover ? 'kneel_idle' : 'idle');
+        this.enterEnemyPhase(e, e.inCover ? 'kneel_idle' : 'idle');
       }
       return;
     }
 
-    // 3. Attack Chain: Attack_Start -> Attack_Ing -> Attack_Delay -> (Attack_Ing | Reload | Attack_End)
     if (e.phase === 'attack_start') {
       e.facingYaw = this.lerpAngle(e.facingYaw, yawToPlayer, Math.min(1, dt * 12));
       e.anchor.rotation.y = e.facingYaw;
       e.phaseTimer -= dt;
       if (e.phaseTimer <= 0) {
-        this.enterEnemyPhase('attack_ing');
+        this.enterEnemyPhase(e, 'attack_ing');
       }
       return;
     }
@@ -1203,16 +1290,16 @@ export class ShooterScene {
       const fireAt = ENEMY_ATTACK_ING_SHOT_TIME / e.stats.speed;
       if (!e.shotFiredThisPhase && totalDur - e.phaseTimer >= fireAt) {
         e.shotFiredThisPhase = true;
-        this.fireEnemyBullet();
+        this.fireEnemyBullet(e);
       }
 
       if (e.phaseTimer <= 0) {
         if (!e.shotFiredThisPhase) {
           e.shotFiredThisPhase = true;
-          this.fireEnemyBullet();
+          this.fireEnemyBullet(e);
         }
         e.burstRemaining = Math.max(0, e.burstRemaining - 1);
-        this.enterEnemyPhase('attack_delay');
+        this.enterEnemyPhase(e, 'attack_delay');
       }
       return;
     }
@@ -1222,7 +1309,6 @@ export class ShooterScene {
       e.anchor.rotation.y = e.facingYaw;
       e.phaseTimer -= dt;
 
-      // Buffer next burst shot before Attack_Delay ends (exact same rule as Miyo!)
       if (
         !e.bufferedNextShot &&
         e.burstRemaining > 0 &&
@@ -1236,14 +1322,14 @@ export class ShooterScene {
         if (e.bufferedNextShot) {
           e.bufferedNextShot = false;
           if (e.ammo > 0) {
-            this.enterEnemyPhase('attack_ing');
+            this.enterEnemyPhase(e, 'attack_ing');
           } else {
-            this.enterEnemyPhase('reload');
+            this.enterEnemyPhase(e, 'reload');
           }
         } else if (e.ammo <= 0) {
-          this.enterEnemyPhase('reload');
+          this.enterEnemyPhase(e, 'reload');
         } else {
-          this.enterEnemyPhase('attack_end');
+          this.enterEnemyPhase(e, 'attack_end');
         }
       }
       return;
@@ -1253,7 +1339,7 @@ export class ShooterScene {
       e.phaseTimer -= dt;
       if (e.phaseTimer <= 0) {
         e.decisionTimer = 0.7 + Math.random() * 0.75;
-        this.enterEnemyPhase(e.inCover ? 'kneel_idle' : 'idle');
+        this.enterEnemyPhase(e, e.inCover ? 'kneel_idle' : 'idle');
       }
       return;
     }
@@ -1264,7 +1350,7 @@ export class ShooterScene {
       e.phaseTimer -= dt;
       if (e.phaseTimer <= 0) {
         e.decisionTimer = 0.55 + Math.random() * 0.65;
-        this.enterEnemyPhase('kneel_idle');
+        this.enterEnemyPhase(e, 'kneel_idle');
       }
       return;
     }
@@ -1275,18 +1361,17 @@ export class ShooterScene {
       e.phaseTimer -= dt;
       if (e.phaseTimer <= 0) {
         e.decisionTimer = 0.25 + Math.random() * 0.35;
-        this.enterEnemyPhase('idle');
+        this.enterEnemyPhase(e, 'idle');
       }
       return;
     }
 
-    // 4. Active Movement toward tactical goal
     if (e.phase === 'move' && e.moveGoal) {
       const toGoal = new THREE.Vector3().subVectors(e.moveGoal, e.anchor.position);
       toGoal.y = 0;
       const distGoal = toGoal.length();
 
-      if (distGoal <= 0.45) {
+      if (distGoal <= 0.5) {
         const arrivedCover = e.pendingCover;
         e.moveGoal = null;
         e.pendingCover = null;
@@ -1296,9 +1381,9 @@ export class ShooterScene {
           e.activeCover = arrivedCover;
           e.facingYaw = yawToPlayer;
           e.anchor.rotation.y = e.facingYaw;
-          this.enterEnemyPhase('cover_enter');
+          this.enterEnemyPhase(e, 'cover_enter');
         } else {
-          this.enterEnemyPhase('move_end');
+          this.enterEnemyPhase(e, 'move_end');
         }
         return;
       }
@@ -1314,12 +1399,11 @@ export class ShooterScene {
         ENEMY_RADIUS,
       );
 
-      // If blocked by obstacle, abort move cleanly
       const movedDist = Math.hypot(e.anchor.position.x - prevX, e.anchor.position.z - prevZ);
       if (movedDist < 0.004) {
         e.moveGoal = null;
         e.pendingCover = null;
-        this.enterEnemyPhase('move_end');
+        this.enterEnemyPhase(e, 'move_end');
         return;
       }
 
@@ -1329,27 +1413,25 @@ export class ShooterScene {
       return;
     }
 
-    // 5. Idle / Kneel_Idle AI Tactical Decision Making
+    // Idle / Kneel_Idle AI Tactical Decision Making
     e.facingYaw = this.lerpAngle(e.facingYaw, yawToPlayer, Math.min(1, dt * 8));
     e.anchor.rotation.y = e.facingYaw;
     e.decisionTimer -= dt;
     if (e.decisionTimer > 0) return;
 
     if (e.ammo <= 0) {
-      this.enterEnemyPhase('reload');
+      this.enterEnemyPhase(e, 'reload');
       return;
     }
 
-    // Out of Shiroko's 20-unit maxRange -> advance closer or move to a forward cover!
     if (distToPlayer > e.stats.maxRange - 1.2) {
-      this.commandEnemyAdvance(toPlayer, distToPlayer);
+      this.commandEnemyAdvance(e, toPlayer, distToPlayer);
       return;
     }
 
-    // Within 20-unit range! Choose between firing a burst or tactical reposition/cover
-    const shouldReposition = !e.inCover && Math.random() < 0.34;
+    const shouldReposition = !e.inCover && Math.random() < 0.32;
     if (shouldReposition) {
-      const tacticalCover = this.findTacticalCoverForEnemy();
+      const tacticalCover = this.findTacticalCoverForEnemy(e);
       if (tacticalCover) {
         const hideSign = this.playerAnchor.position.z >= tacticalCover.center.z ? -1 : 1;
         e.moveGoal = new THREE.Vector3(
@@ -1358,25 +1440,23 @@ export class ShooterScene {
           tacticalCover.center.z + hideSign * (tacticalCover.halfDepth + ENEMY_RADIUS + 0.28),
         );
         e.pendingCover = tacticalCover;
-        this.enterEnemyPhase('move');
+        this.enterEnemyPhase(e, 'move');
         return;
       }
 
-      // Otherwise lateral strafe so Miyo has a dynamic moving opponent
       e.strafeSign *= -1;
       const strafeOffset = new THREE.Vector3(-toPlayer.z, 0, toPlayer.x)
         .normalize()
-        .multiplyScalar(e.strafeSign * (2.6 + Math.random() * 2.2));
+        .multiplyScalar(e.strafeSign * (2.4 + Math.random() * 2.0));
       const candidate = e.anchor.position.clone().add(strafeOffset);
       candidate.x = THREE.MathUtils.clamp(candidate.x, this.streetMap.bounds.minX + 1, this.streetMap.bounds.maxX - 1);
       candidate.z = THREE.MathUtils.clamp(candidate.z, this.streetMap.bounds.minZ + 1, this.streetMap.bounds.maxZ - 1);
       e.moveGoal = candidate;
       e.pendingCover = null;
-      this.enterEnemyPhase('move');
+      this.enterEnemyPhase(e, 'move');
       return;
     }
 
-    // If in cover and Miyo flanked to same side, leave cover to reposition
     if (e.inCover && distToPlayer < 4.5) {
       e.inCover = false;
       e.activeCover = null;
@@ -1386,23 +1466,21 @@ export class ShooterScene {
       retreatPt.z = THREE.MathUtils.clamp(retreatPt.z, this.streetMap.bounds.minZ + 2, this.streetMap.bounds.maxZ - 2);
       e.moveGoal = retreatPt;
       e.pendingCover = null;
-      this.enterEnemyPhase('move');
+      this.enterEnemyPhase(e, 'move');
       return;
     }
 
-    // Engage Miyo with a 2–4 round burst!
-    e.burstRemaining = Math.min(e.ammo, 2 + Math.floor(Math.random() * 3));
+    e.burstRemaining = Math.min(e.ammo, 2 + Math.floor(Math.random() * 2));
     e.bufferedNextShot = false;
-    this.enterEnemyPhase('attack_start');
+    this.enterEnemyPhase(e, 'attack_start');
   }
 
-  private commandEnemyAdvance(toPlayer: THREE.Vector3, distToPlayer: number): void {
-    const e = this.enemy;
+  private commandEnemyAdvance(e: EnemyRuntime, toPlayer: THREE.Vector3, distToPlayer: number): void {
     e.inCover = false;
     e.activeCover = null;
 
-    const tacticalCover = this.findTacticalCoverForEnemy();
-    if (tacticalCover && Math.random() < 0.65) {
+    const tacticalCover = this.findTacticalCoverForEnemy(e);
+    if (tacticalCover && Math.random() < 0.6) {
       const hideSign = this.playerAnchor.position.z >= tacticalCover.center.z ? -1 : 1;
       e.moveGoal = new THREE.Vector3(
         tacticalCover.center.x,
@@ -1410,11 +1488,11 @@ export class ShooterScene {
         tacticalCover.center.z + hideSign * (tacticalCover.halfDepth + ENEMY_RADIUS + 0.28),
       );
       e.pendingCover = tacticalCover;
-      this.enterEnemyPhase('move');
+      this.enterEnemyPhase(e, 'move');
       return;
     }
 
-    const approachDist = Math.min(distToPlayer - 12.5, 7.5);
+    const approachDist = Math.min(distToPlayer - 12.0, 8.0);
     const dir = toPlayer.clone().normalize();
     const lateral = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(e.strafeSign * (1.2 + Math.random() * 1.4));
     e.strafeSign *= -1;
@@ -1423,20 +1501,24 @@ export class ShooterScene {
     goal.z = THREE.MathUtils.clamp(goal.z, this.streetMap.bounds.minZ + 2, this.streetMap.bounds.maxZ - 2);
     e.moveGoal = goal;
     e.pendingCover = null;
-    this.enterEnemyPhase('move');
+    this.enterEnemyPhase(e, 'move');
   }
 
-  private findTacticalCoverForEnemy(): CoverSpot | null {
-    const ePos = this.enemy.anchor.position;
+  private findTacticalCoverForEnemy(e: EnemyRuntime): CoverSpot | null {
+    const ePos = e.anchor.position;
     const pPos = this.playerAnchor.position;
     let best: CoverSpot | null = null;
     let bestScore = Infinity;
 
     for (const cover of this.streetMap.covers) {
       if (cover === this.activeCover) continue;
+      const occupied = this.enemies.some(
+        (other) => other !== e && other.hp > 0 && (other.activeCover === cover || other.pendingCover === cover),
+      );
+      if (occupied) continue;
+
       const distCoverToPlayer = cover.center.distanceTo(pPos);
-      // Must put Shiroko inside her 20-unit max range and not point-blank
-      if (distCoverToPlayer > this.enemy.stats.maxRange - 2.0 || distCoverToPlayer < 6.5) continue;
+      if (distCoverToPlayer > e.stats.maxRange - 2.0 || distCoverToPlayer < 6.0) continue;
       const distEnemyToCover = cover.center.distanceTo(ePos);
       if (distEnemyToCover < 1.5 || distEnemyToCover > 16) continue;
       if (distEnemyToCover < bestScore) {
@@ -1447,12 +1529,10 @@ export class ShooterScene {
     return best;
   }
 
-  private fireEnemyBullet(): void {
-    const e = this.enemy;
+  private fireEnemyBullet(e: EnemyRuntime): void {
     if (e.ammo <= 0) return;
 
     e.ammo = Math.max(0, e.ammo - 1);
-    this.emitEnemyHud();
     this.callbacks.onEnemyShotFired();
 
     const muzzleY = e.inCover ? 1.02 : 1.18;
@@ -1469,25 +1549,26 @@ export class ShooterScene {
     );
     const dir = aimTarget.sub(origin).normalize();
 
-    // Slight natural combat spread for assault rifle bursts
-    const spreadYaw = (Math.random() - 0.5) * 0.085;
+    const spreadYaw = (Math.random() - 0.5) * 0.09;
     const spreadPitch = (Math.random() - 0.5) * 0.04;
     dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), spreadYaw);
     dir.y = THREE.MathUtils.clamp(dir.y + spreadPitch, -0.45, 0.45);
     dir.normalize();
 
+    const boltColor = e.archetypeId === 'shiroko' ? 0x5ce8ff : 0xff7fa3;
     const boltGeo = new THREE.SphereGeometry(0.11, 8, 8);
-    const boltMat = new THREE.MeshBasicMaterial({ color: 0x5ce8ff });
+    const boltMat = new THREE.MeshBasicMaterial({ color: boltColor });
     const mesh = new THREE.Mesh(boltGeo, boltMat);
     mesh.position.copy(origin);
     this.scene.add(mesh);
 
-    // Subtle visual muzzle flash tracer
-    this.spawnTracer(origin, origin.clone().addScaledVector(dir, 2.4), 0x8cf4ff);
+    this.spawnTracer(origin, origin.clone().addScaledVector(dir, 2.4), boltColor);
 
     const boltSpeed = 22.0;
     this.enemyBolts.push({
       mesh,
+      attackerStats: e.stats,
+      attackerCover: e.activeCover,
       velocity: dir.multiplyScalar(boltSpeed),
       traveled: 0,
       maxRange: e.stats.maxRange,
@@ -1503,19 +1584,16 @@ export class ShooterScene {
       bolt.traveled += step.length();
       bolt.ttl -= dt;
 
-      // Respect Shiroko's 20-unit max range strictly!
       if (bolt.traveled > bolt.maxRange || bolt.ttl <= 0) {
         this.removeEnemyBolt(i);
         continue;
       }
 
-      // Blocked by street cover colliders
-      if (this.boltHitsCover(bolt.mesh.position)) {
+      if (this.boltHitsCover(bolt.mesh.position, bolt.attackerCover)) {
         this.removeEnemyBolt(i);
         continue;
       }
 
-      // Check hit on player (Miyo)
       const playerCenter = new THREE.Vector3(
         this.playerAnchor.position.x,
         this.inCover ? 0.55 : 0.96,
@@ -1531,16 +1609,16 @@ export class ShooterScene {
         if (shieldedByCover) {
           this.callbacks.onCombatFeedback({ target: 'player', kind: 'cover_block', damage: 0 });
         } else {
-          this.applyEnemyHitToPlayer();
+          this.applyEnemyHitToPlayer(bolt.attackerStats);
         }
       }
     }
   }
 
-  private applyEnemyHitToPlayer(): void {
+  private applyEnemyHitToPlayer(attackerStats: CombatantStats): void {
     if (this.phase === 'death' || this.sceneMode !== 'playing') return;
 
-    const res = resolveHitDamage(this.enemy.stats, this.playerStats);
+    const res = resolveHitDamage(attackerStats, this.playerStats);
     if (res.evaded) {
       this.callbacks.onCombatFeedback({ target: 'player', kind: 'dodge', damage: 0 });
       return;
@@ -1572,7 +1650,6 @@ export class ShooterScene {
     const hitPt = new THREE.Vector3();
 
     for (const cover of this.streetMap.covers) {
-      // Ignore the player's own active cover when player is peeking/shooting over it
       if (cover === this.activeCover) continue;
 
       const box = new THREE.Box3(
@@ -1598,9 +1675,9 @@ export class ShooterScene {
     return closest;
   }
 
-  private boltHitsCover(pos: THREE.Vector3): boolean {
+  private boltHitsCover(pos: THREE.Vector3, ignoreCover: CoverSpot | null): boolean {
     for (const cover of this.streetMap.covers) {
-      if (cover === this.enemy.activeCover) continue;
+      if (cover === ignoreCover) continue;
       if (
         pos.y <= cover.height + 0.08 &&
         Math.abs(pos.x - cover.center.x) <= cover.halfWidth + 0.1 &&
@@ -1622,15 +1699,15 @@ export class ShooterScene {
 
   private finishStage(rank: ResultRank): void {
     const earnedSkillPoints = getSkillPointsForRank(rank);
+    const stageId = this.currentStage.id;
     this.setSceneMode('result', rank);
     this.callbacks.onStageFinished({
+      stageId,
       rank,
       score: this.score,
       hits: this.hits,
       hp: this.hp,
       maxHp: this.playerStats.maxHp,
-      enemyHp: this.enemy.hp,
-      enemyMaxHp: this.enemy.stats.maxHp,
       earnedSkillPoints,
     });
   }
@@ -1677,23 +1754,10 @@ export class ShooterScene {
     );
   }
 
-  private emitEnemyHud(): void {
-    this.callbacks.onEnemyHudChange({
-      hp: this.enemy.hp,
-      maxHp: this.enemy.stats.maxHp,
-      ammo: this.enemy.ammo,
-      maxAmmo: this.enemy.stats.maxAmmo,
-      reloading: this.enemy.phase === 'reload',
-      inCover: this.enemy.inCover,
-      alive: this.enemy.hp > 0,
-    });
-  }
-
   private emitHudState(): void {
     this.emitAmmoState();
     this.callbacks.onHpChange(this.hp, this.playerStats.maxHp);
     this.callbacks.onScoreChange(this.score, this.hits);
-    this.emitEnemyHud();
   }
 
   private findNearestCover(pos: THREE.Vector3, maxDistance: number): CoverSpot | null {
@@ -1760,7 +1824,6 @@ export class ShooterScene {
       this.camera.updateProjectionMatrix();
     }
 
-    // On Result Screen: parallel-truck camera right so Miyo stands cleanly centered in the LEFT half (~28% X)
     if (isResult) {
       const forward = lookTarget.clone().sub(camPos).normalize();
       const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
@@ -1872,10 +1935,9 @@ export class ShooterScene {
     });
 
     canvas.addEventListener('pointerdown', (e) => {
-      if (this.sceneMode !== 'playing' || this.inputBlocked) return;
+      if (this.sceneMode !== 'playing' || this.inputBlocked || this.paused) return;
       this.registerActivity();
 
-      // PC Mouse: Left-click locks pointer for 360° mouse-look AND fires immediately!
       if (e.pointerType === 'mouse' && e.button === 0) {
         if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
           canvas.requestPointerLock();
@@ -1884,7 +1946,6 @@ export class ShooterScene {
         return;
       }
 
-      // Touch / Pen swiping empty viewport still rotates camera seamlessly
       if (this.activeDragPointerId === -1) {
         this.isDragging = true;
         this.activeDragPointerId = e.pointerId;
@@ -1899,14 +1960,14 @@ export class ShooterScene {
     });
 
     document.addEventListener('mousemove', (e) => {
-      if (this.sceneMode !== 'playing' || this.inputBlocked) return;
+      if (this.sceneMode !== 'playing' || this.inputBlocked || this.paused) return;
       if (document.pointerLockElement === canvas) {
         this.applyLookDelta(e.movementX, e.movementY, false);
       }
     });
 
     canvas.addEventListener('pointermove', (e) => {
-      if (this.sceneMode !== 'playing' || this.inputBlocked) return;
+      if (this.sceneMode !== 'playing' || this.inputBlocked || this.paused) return;
       if (document.pointerLockElement === canvas) return;
 
       if (e.pointerType === 'mouse') {

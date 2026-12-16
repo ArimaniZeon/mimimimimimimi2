@@ -4,6 +4,8 @@ import {
   type MiyoUpgradeLevels,
 } from './CombatStats';
 
+export type ClearedRank = 'victory' | 'mediocre';
+
 export interface GameSaveData {
   version: number;
   score: number;
@@ -13,11 +15,15 @@ export interface GameSaveData {
   skillPoints: number;
   upgrades: MiyoUpgradeLevels;
   stageWins: number;
+  completedStageIds: string[];
+  bestStageRanks: Record<string, ClearedRank>;
+  unlockedSecretIds: string[];
+  lastStageId: string;
   savedAt: string;
 }
 
 const SAVE_STORAGE_KEY = 'mimimimi2.saveData';
-const CURRENT_SAVE_VERSION = 2;
+const CURRENT_SAVE_VERSION = 3;
 
 export class SaveManager {
   hasSaveData(): boolean {
@@ -40,6 +46,22 @@ export class SaveManager {
         return null;
       }
 
+      const completedStageIds = Array.isArray(parsed.completedStageIds)
+        ? parsed.completedStageIds.filter((id): id is string => typeof id === 'string')
+        : [];
+      const unlockedSecretIds = Array.isArray(parsed.unlockedSecretIds)
+        ? parsed.unlockedSecretIds.filter((id): id is string => typeof id === 'string')
+        : [];
+
+      const bestStageRanks: Record<string, ClearedRank> = {};
+      if (parsed.bestStageRanks && typeof parsed.bestStageRanks === 'object') {
+        for (const [k, v] of Object.entries(parsed.bestStageRanks)) {
+          if (v === 'victory' || v === 'mediocre') {
+            bestStageRanks[k] = v;
+          }
+        }
+      }
+
       return {
         version: CURRENT_SAVE_VERSION,
         score: Math.max(0, Math.floor(parsed.score)),
@@ -54,7 +76,11 @@ export class SaveManager {
         stageWins:
           typeof parsed.stageWins === 'number' && Number.isFinite(parsed.stageWins)
             ? Math.max(0, Math.floor(parsed.stageWins))
-            : 0,
+            : completedStageIds.length,
+        completedStageIds,
+        bestStageRanks,
+        unlockedSecretIds,
+        lastStageId: typeof parsed.lastStageId === 'string' ? parsed.lastStageId : 'stage-1',
         savedAt: typeof parsed.savedAt === 'string' ? parsed.savedAt : new Date().toISOString(),
       };
     } catch {
@@ -67,6 +93,9 @@ export class SaveManager {
       version: CURRENT_SAVE_VERSION,
       ...data,
       upgrades: sanitizeUpgradeLevels(data.upgrades),
+      completedStageIds: [...new Set(data.completedStageIds)],
+      unlockedSecretIds: [...new Set(data.unlockedSecretIds)],
+      bestStageRanks: { ...data.bestStageRanks },
       savedAt: new Date().toISOString(),
     };
     try {
@@ -86,6 +115,10 @@ export class SaveManager {
       skillPoints: 0,
       upgrades: createDefaultUpgradeLevels(),
       stageWins: 0,
+      completedStageIds: [],
+      bestStageRanks: {},
+      unlockedSecretIds: [],
+      lastStageId: 'stage-1',
     };
   }
 

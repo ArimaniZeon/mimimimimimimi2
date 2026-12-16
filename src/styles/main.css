@@ -1377,6 +1377,179 @@ html.needs-landscape .rotate-overlay {
   cursor: not-allowed;
 }
 
+.upgrade-btn-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-upgrade-minus {
+  appearance: none;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(232, 211, 188, 0.45);
+  background: rgba(54, 61, 74, 0.85);
+  color: var(--milktea-light);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.btn-upgrade-minus:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   Stage Select Overlay (Newest -> Oldest) & Confirmation Dialog
+   ========================================= */
+.stage-select-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-milktea);
+}
+
+.stage-select-title {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.stage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stage-card {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 13px;
+  border: 1.5px solid var(--border-mint);
+  background: linear-gradient(135deg, rgba(24, 40, 68, 0.9), rgba(39, 44, 53, 0.88));
+  color: var(--milktea-light);
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.stage-card:hover {
+  border-color: var(--mint-bright);
+  box-shadow: 0 8px 22px rgba(130, 222, 192, 0.25);
+  transform: translateY(-1px);
+}
+
+.stage-card:active {
+  transform: scale(0.985);
+}
+
+.stage-card.is-branch {
+  border-color: rgba(124, 196, 255, 0.65);
+}
+
+.stage-card.is-secret {
+  border-color: rgba(249, 163, 193, 0.78);
+  background: linear-gradient(135deg, rgba(64, 28, 56, 0.9), rgba(26, 32, 52, 0.9));
+}
+
+.stage-card-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stage-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.stage-code {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--mint);
+}
+
+.stage-name {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--milktea-light);
+}
+
+.stage-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.stage-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.stage-badge-new {
+  background: rgba(57, 255, 126, 0.2);
+  border: 1px solid #5dff8a;
+  color: #a6ffc0;
+}
+
+.stage-badge-cleared {
+  background: rgba(130, 222, 192, 0.16);
+  border: 1px solid var(--border-mint);
+  color: var(--mint-bright);
+}
+
+.stage-badge-branch {
+  background: rgba(96, 176, 255, 0.2);
+  border: 1px solid rgba(124, 196, 255, 0.7);
+  color: #bde2ff;
+}
+
+.stage-badge-secret {
+  background: rgba(249, 163, 193, 0.22);
+  border: 1px solid rgba(249, 163, 193, 0.8);
+  color: #ffd4e3;
+}
+
+.stage-card-cta {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--mint-bright);
+  flex-shrink: 0;
+}
+
+.confirm-overlay {
+  z-index: 55;
+}
+
+.confirm-box {
+  width: min(420px, 92vw);
+}
+
+.confirm-message {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--milktea-light);
+}
+
 /* Settings Controls */
 .setting-row {
   display: flex;

@@ -8,7 +8,16 @@
       "targetHeight": 1.55,
       "rotationY": 3.14159265,
       "sourceUrl": "https://github.com/lihaohong6/BlueArchiveModels",
-      "credits": "BlueArchiveModels (https://github.com/lihaohong6/BlueArchiveModels)"
+      "credits": "lihaohong6 / kotonbu (BlueArchiveModels)"
+    },
+    {
+      "id": "trinity_mob",
+      "nameKey": "ui:characters.trinityMob",
+      "modelPath": "./assets/models/characters/Trinity_Mob.glb",
+      "targetHeight": 1.54,
+      "rotationY": 3.14159265,
+      "sourceUrl": "https://github.com/kotonbu/BlueArchiveModels",
+      "credits": "lihaohong6 / kotonbu (BlueArchiveModels)"
     },
     {
       "id": "shiroko",
@@ -17,7 +26,7 @@
       "targetHeight": 1.56,
       "rotationY": 3.14159265,
       "sourceUrl": "https://github.com/lihaohong6/BlueArchiveModels",
-      "credits": "BlueArchiveModels (https://github.com/lihaohong6/BlueArchiveModels)"
+      "credits": "lihaohong6 / kotonbu (BlueArchiveModels)"
     }
   ]
 }

@@ -11,11 +11,13 @@ export type UpgradeStatKey =
 
 export type MiyoUpgradeLevels = Record<UpgradeStatKey, number>;
 
+export type EnemyArchetypeId = 'trinity_mob' | 'shiroko';
+
 export interface CombatantStats {
   maxHp: number;
   attack: number;
   critRate: number; // percentage 0..100
-  critDamage: number; // percentage e.g. 200..500
+  critDamage: number; // percentage (e.g. 200..500 -> 2.0x..5.0x; <100 e.g. 50 -> +50% = 1.5x)
   speed: number; // multiplier e.g. 1.0..3.0
   evasion: number; // percentage 0..100
   defense: number; // percentage 0..100 (chance to halve incoming damage)
@@ -37,7 +39,6 @@ export const MIYO_UPGRADE_SPECS: readonly UpgradeStatSpec[] = [
   { key: 'attack', base: 10, step: 10, max: 100, maxLevel: 9, unit: '' },
   { key: 'critRate', base: 5, step: 5, max: 100, maxLevel: 19, unit: '%' },
   { key: 'critDamage', base: 200, step: 10, max: 500, maxLevel: 30, unit: '%' },
-  // Speed starts at 1.0x and scales up to 3.0x (+0.2x / +20% per skill point, 10 levels)
   { key: 'speed', base: 1.0, step: 0.2, max: 3.0, maxLevel: 10, unit: 'x' },
   { key: 'evasion', base: 20, step: 5, max: 50, maxLevel: 6, unit: '%' },
   { key: 'defense', base: 10, step: 5, max: 50, maxLevel: 8, unit: '%' },
@@ -53,6 +54,18 @@ export const UPGRADE_SPEC_BY_KEY: Record<UpgradeStatKey, UpgradeStatSpec> = MIYO
   {} as Record<UpgradeStatKey, UpgradeStatSpec>,
 );
 
+export const TRINITY_MOB_ENEMY_STATS: CombatantStats = {
+  maxHp: 10,
+  attack: 20,
+  critRate: 5,
+  critDamage: 50,
+  speed: 1.0,
+  evasion: 10,
+  defense: 5,
+  maxAmmo: 30,
+  maxRange: 20,
+};
+
 export const SHIROKO_ENEMY_STATS: CombatantStats = {
   maxHp: 100,
   attack: 20,
@@ -63,6 +76,11 @@ export const SHIROKO_ENEMY_STATS: CombatantStats = {
   defense: 20,
   maxAmmo: 30,
   maxRange: 20,
+};
+
+export const ENEMY_STATS_BY_ID: Record<EnemyArchetypeId, CombatantStats> = {
+  trinity_mob: TRINITY_MOB_ENEMY_STATS,
+  shiroko: SHIROKO_ENEMY_STATS,
 };
 
 export function createDefaultUpgradeLevels(): MiyoUpgradeLevels {
@@ -139,9 +157,10 @@ export function resolveHitDamage(attacker: CombatantStats, defender: CombatantSt
     return { evaded: true, crit: false, guarded: false, damage: 0 };
   }
 
-  // 2. Critical hit roll
+  // 2. Critical hit roll (values >= 100 act as total multiplier e.g. 200% = 2.0x; < 100 e.g. 50% = +50% = 1.5x)
   const crit = Math.random() * 100 < attacker.critRate;
-  let damage = attacker.attack * (crit ? attacker.critDamage / 100 : 1);
+  const critMultiplier = attacker.critDamage >= 100 ? attacker.critDamage / 100 : 1 + attacker.critDamage / 100;
+  let damage = attacker.attack * (crit ? critMultiplier : 1);
 
   // 3. Defense roll: halves incoming damage
   const guarded = Math.random() * 100 < defender.defense;

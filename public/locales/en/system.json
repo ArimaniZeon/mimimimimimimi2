@@ -8,7 +8,13 @@
     "languageChanged": "Language switched to {{language}}.",
     "newGameStarted": "New game started.",
     "gameResumed": "Save data loaded (Score: {{score}}).",
-    "saveCleared": "Save data deleted."
+    "saveCleared": "Save data deleted.",
+    "stageAutoSaved": "Stage cleared! Progress auto-saved.",
+    "upgradeSaved": "Upgrades saved!"
+  },
+  "wave": {
+    "stage1Wave2": "Wave 2 / 3 — Two Trinity Mob reinforcements arriving downrange!",
+    "stage1Wave3": "Wave 3 / 3 — Three Trinity Mobs flanking from both ends of the street!"
   },
   "combat": {
     "normalHit": "HIT -{{damage}}",

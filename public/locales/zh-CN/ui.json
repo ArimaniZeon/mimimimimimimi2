@@ -35,6 +35,9 @@
     "settings": "设置",
     "title": "标题",
     "retry": "再玩一次",
+    "nextStage": "前往关卡选择",
+    "confirm": "确定",
+    "cancel": "取消",
     "info": "关于",
     "next": "下一句",
     "skip": "跳过",
@@ -55,11 +58,32 @@
     "spEarnedLabel": "获得升级点数",
     "spTotalLabel": "当前可用点数"
   },
+  "stageSelect": {
+    "title": "关卡选择",
+    "newBadge": "NEW",
+    "clearedBadge": "已通关",
+    "branchBadge": "分歧",
+    "secretBadge": "隐藏",
+    "playCta": "出击"
+  },
+  "stages": {
+    "stage1": {
+      "title": "日式商店街",
+      "desc": "迎战街道上共三波出现的三一学生小队。"
+    },
+    "stage2": {
+      "title": "街头对决・砂狼白子",
+      "desc": "与砂狼白子在街道展开战术枪战对决。"
+    }
+  },
   "upgrade": {
     "title": "角色强化 — 樱井美代",
     "availableSp": "可用点数",
     "maxBadge": "已满级",
     "unitDistance": "单位",
+    "saveAndProceed": "确定保存并离开",
+    "confirmTitle": "确认保存强化配点",
+    "confirmMessage": "是否确定保存当前的强化配点并离开进入关卡选择？（本次使用 {{spent}} 点，剩余 {{remaining}} 点将保留）",
     "stats": {
       "hp": {
         "name": "HP（生命值）",
@@ -132,6 +156,7 @@
     }
   },
   "changelog": {
+    "v1_2_0": "新增敌人三一学生（Trinity Mob.glb）并改为第一关三波增援战斗；新增由最新至最旧排列的关卡选择页（预留分歧/隐藏关卡架构）；开新游戏从头计算点数、过关自动存档，并加入强化配点保存确认弹窗。",
     "v1_1_1": "修正结算画面 CSS 优先级与相机偏移，确保数值卡片靠右、左侧完整清晰显示美代 3D 模型；取消敌人名称与血条，改为左上角显示美代与血条（点击暂停）、右上角显示分数。",
     "v1_1_0": "取消置顶整条 HUD 栏，改为左上角点击生命/分数暂停并支持熄屏及切换程序强制暂停，显示 50% 灰遮罩与三个荧光绿按钮；结算改为左角色右数据并以 50% HP 区分大胜利/一般；撤去首页角色强化；更新制作组名单加入 lihaohong6 与 kotonbu 并精简关于页。",
     "v1_0_1": "修正 APP 图标中美代头上的荧光绿光环造型，精确还原 Miyo.glb 原始四叶卷纹花瓣光环，并加入 GitHub Pages 自动部署与 PWA 缓存更新。",
@@ -142,6 +167,7 @@
   },
   "characters": {
     "miyo": "樱井美代",
+    "trinityMob": "三一学生",
     "shiroko": "砂狼白子"
   },
   "modal": {

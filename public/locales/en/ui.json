@@ -35,6 +35,9 @@
     "settings": "Settings",
     "title": "Title",
     "retry": "Play Again",
+    "nextStage": "Stage Select",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
     "info": "About",
     "next": "Next",
     "skip": "Skip",
@@ -55,11 +58,32 @@
     "spEarnedLabel": "Skill Points Earned",
     "spTotalLabel": "Available Skill Points"
   },
+  "stageSelect": {
+    "title": "Stage Select",
+    "newBadge": "NEW",
+    "clearedBadge": "CLEARED",
+    "branchBadge": "BRANCH",
+    "secretBadge": "SECRET",
+    "playCta": "DEPLOY"
+  },
+  "stages": {
+    "stage1": {
+      "title": "Japanese Shopping Street",
+      "desc": "Defeat 3 waves of Trinity Mob squads across the street."
+    },
+    "stage2": {
+      "title": "Street Duel — Shiroko",
+      "desc": "Face Sunaookami Shiroko in a tactical street showdown."
+    }
+  },
   "upgrade": {
     "title": "Character Upgrade — Sakurai Miyo",
     "availableSp": "Available SP",
     "maxBadge": "MAX",
     "unitDistance": "u",
+    "saveAndProceed": "Save & Proceed",
+    "confirmTitle": "Confirm Save & Exit",
+    "confirmMessage": "Save your current upgrade allocation and continue to the Stage Select screen? (Spent this session: {{spent}} SP · Remaining saved: {{remaining}} SP)",
     "stats": {
       "hp": {
         "name": "HP",
@@ -132,6 +156,7 @@
     }
   },
   "changelog": {
+    "v1_2_0": "Added Trinity Mob (Trinity Mob.glb) with 3-wave Stage 1 ambush, newest-to-oldest Stage Select ready for branching/secret stages, fresh-start New Game progression, auto-save on stage clear, and Upgrade confirmation dialog.",
     "v1_1_1": "Fixed result overlay alignment so stats card sits strictly on the right with Miyo's 3D model clearly framed on the left; removed enemy HUD, moved Miyo's name & HP bar to top-left and Score to top-right.",
     "v1_1_0": "Removed full top HUD bar, added top-left HP/Score pause trigger with 50% gray mask and 3 fluorescent-green pause buttons plus auto-pause on screen lock/app switch; redesigned result screen (Miyo left, stats right, >50% HP Great Victory); removed Upgrade from title screen; credited lihaohong6 & kotonbu and simplified About modal.",
     "v1_0_1": "Fixed the PWA App Icon halo to accurately match Sakurai Miyo's authentic floral loop halo from Miyo.glb, and added automated GitHub Pages deployment.",
@@ -142,6 +167,7 @@
   },
   "characters": {
     "miyo": "Sakurai Miyo",
+    "trinityMob": "Trinity Mob",
     "shiroko": "Sunaookami Shiroko"
   },
   "modal": {

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { MiyoAnimator } from './MiyoAnimator';
 
 export interface CharacterModelConfig {
@@ -25,9 +26,17 @@ export interface LoadedCharacter {
   usedFallback: boolean;
 }
 
+interface CachedTemplate {
+  config: CharacterModelConfig;
+  normalizedModel: THREE.Object3D;
+  clips: THREE.AnimationClip[];
+  usedFallback: boolean;
+}
+
 export class ModelLoader {
   private gltfLoader = new GLTFLoader();
   private manifest: ModelManifest | null = null;
+  private templateCache = new Map<string, CachedTemplate>();
 
   async loadManifest(): Promise<ModelManifest> {
     if (this.manifest) {
@@ -43,30 +52,32 @@ export class ModelLoader {
   }
 
   async loadCharacter(config: CharacterModelConfig): Promise<LoadedCharacter> {
+    const cached = this.templateCache.get(config.id);
+    if (cached) {
+      return this.instantiateFromTemplate(cached);
+    }
+
     const targetHeight = config.targetHeight ?? 1.55;
 
     if (!config.modelPath) {
-      return {
+      const placeholder = this.createPlaceholderRig(targetHeight);
+      const tpl: CachedTemplate = {
         config,
-        root: this.createPlaceholderRig(targetHeight),
-        animator: null,
+        normalizedModel: placeholder,
         clips: [],
         usedFallback: true,
       };
+      this.templateCache.set(config.id, tpl);
+      return this.instantiateFromTemplate(tpl);
     }
 
     try {
       const gltf = await this.gltfLoader.loadAsync(config.modelPath);
-      const container = new THREE.Group();
-      container.name = `character:${config.id}`;
-
       const model = gltf.scene;
-      const skillProps: THREE.Object3D[] = [];
       let bodyMesh: THREE.Object3D | null = null;
 
       model.traverse((obj) => {
         if (/SkillProp|Dron/i.test(obj.name)) {
-          skillProps.push(obj);
           obj.visible = false;
         }
         if (/Body$/i.test(obj.name) && (obj as THREE.Mesh).isMesh) {
@@ -92,32 +103,77 @@ export class ModelLoader {
       });
 
       this.normalizeModel(model, bodyMesh, targetHeight, config.rotationY ?? Math.PI);
-      container.add(model);
 
-      let animator: MiyoAnimator | null = null;
-      if (gltf.animations.length > 0) {
-        const mixer = new THREE.AnimationMixer(model);
-        animator = new MiyoAnimator(mixer, gltf.animations, skillProps);
-        animator.playClip('Victory_Start', { loop: true, fadeSec: 0 });
-      }
-
-      return {
+      const tpl: CachedTemplate = {
         config,
-        root: container,
-        animator,
+        normalizedModel: model,
         clips: gltf.animations,
         usedFallback: false,
       };
+      this.templateCache.set(config.id, tpl);
+      return this.instantiateFromTemplate(tpl);
     } catch (err) {
       console.warn(`[ModelLoader] Failed to load "${config.modelPath}", using placeholder rig.`, err);
-      return {
+      const placeholder = this.createPlaceholderRig(targetHeight);
+      const tpl: CachedTemplate = {
         config,
-        root: this.createPlaceholderRig(targetHeight),
-        animator: null,
+        normalizedModel: placeholder,
         clips: [],
         usedFallback: true,
       };
+      this.templateCache.set(config.id, tpl);
+      return this.instantiateFromTemplate(tpl);
     }
+  }
+
+  /**
+   * Synchronously spawns an independent animated clone of an already-loaded character ID
+   * using SkeletonUtils.clone so multiple enemies animate independently!
+   */
+  spawnCharacterInstance(characterId: string): LoadedCharacter | null {
+    const cached = this.templateCache.get(characterId);
+    if (!cached) return null;
+    return this.instantiateFromTemplate(cached);
+  }
+
+  private instantiateFromTemplate(tpl: CachedTemplate): LoadedCharacter {
+    const container = new THREE.Group();
+    container.name = `character:${tpl.config.id}`;
+
+    const clonedModel = tpl.usedFallback
+      ? tpl.normalizedModel.clone(true)
+      : SkeletonUtils.clone(tpl.normalizedModel);
+
+    const skillProps: THREE.Object3D[] = [];
+    clonedModel.traverse((obj) => {
+      if (/SkillProp|Dron/i.test(obj.name)) {
+        skillProps.push(obj);
+        obj.visible = false;
+      }
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        mesh.castShadow = true;
+        mesh.receiveShadow = false;
+        mesh.frustumCulled = false;
+      }
+    });
+
+    container.add(clonedModel);
+
+    let animator: MiyoAnimator | null = null;
+    if (tpl.clips.length > 0) {
+      const mixer = new THREE.AnimationMixer(clonedModel);
+      animator = new MiyoAnimator(mixer, tpl.clips, skillProps);
+      animator.playClip('Normal_Idle', { loop: true, fadeSec: 0 });
+    }
+
+    return {
+      config: tpl.config,
+      root: container,
+      animator,
+      clips: tpl.clips,
+      usedFallback: tpl.usedFallback,
+    };
   }
 
   private toUnlitMaterial(mat: THREE.Material): THREE.MeshBasicMaterial {

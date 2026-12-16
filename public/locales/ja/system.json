@@ -8,7 +8,13 @@
     "languageChanged": "言語を {{language}} に切り替えました。",
     "newGameStarted": "新しいゲームを開始しました。",
     "gameResumed": "セーブデータを読み込みました（スコア: {{score}}）。",
-    "saveCleared": "セーブデータを削除しました。"
+    "saveCleared": "セーブデータを削除しました。",
+    "stageAutoSaved": "ステージクリア！自動セーブしました。",
+    "upgradeSaved": "強化内容を保存しました！"
+  },
+  "wave": {
+    "stage1Wave2": "ウェーブ 2 / 3 — トリモブ2名が順次増援！",
+    "stage1Wave3": "ウェーブ 3 / 3 — 通りの両端からトリモブ3名が同時出現！"
   },
   "combat": {
     "normalHit": "命中 -{{damage}}",

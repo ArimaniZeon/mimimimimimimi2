@@ -8,7 +8,13 @@
     "languageChanged": "已切换语言为：{{language}}。",
     "newGameStarted": "已开始新游戏。",
     "gameResumed": "已加载存档（分数：{{score}}）。",
-    "saveCleared": "已清除存档。"
+    "saveCleared": "已清除存档。",
+    "stageAutoSaved": "关卡完成！已自动保存存档。",
+    "upgradeSaved": "强化配点已保存！"
+  },
+  "wave": {
+    "stage1Wave2": "第 2 / 3 波 — 两名三一学生先后增援中！",
+    "stage1Wave3": "第 3 / 3 波 — 街道两端同时出现三名三一学生包夹！"
   },
   "combat": {
     "normalHit": "命中 -{{damage}}",

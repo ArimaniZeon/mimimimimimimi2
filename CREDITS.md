@@ -25,8 +25,9 @@ All original characters, world settings, and trademarks of *Blue Archive* belong
 
 | Character ID | Model File | Source URL | Author / Contributor | License / Notes |
 | --- | --- | --- | --- | --- |
-| `miyo` | `public/assets/models/characters/Miyo.glb` | https://github.com/lihaohong6/BlueArchiveModels | BlueArchiveModels | Fan / Non-Commercial |
-| `shiroko` | `public/assets/models/characters/Shiroko.glb` | https://github.com/lihaohong6/BlueArchiveModels | BlueArchiveModels | Fan / Non-Commercial |
+| `miyo` | `public/assets/models/characters/Miyo.glb` | https://github.com/lihaohong6/BlueArchiveModels | lihaohong6 / kotonbu | Fan / Non-Commercial |
+| `trinity_mob` | `public/assets/models/characters/Trinity_Mob.glb` | https://github.com/kotonbu/BlueArchiveModels | lihaohong6 / kotonbu | Fan / Non-Commercial |
+| `shiroko` | `public/assets/models/characters/Shiroko.glb` | https://github.com/lihaohong6/BlueArchiveModels | lihaohong6 / kotonbu | Fan / Non-Commercial |
 | `placeholder_unit` | *(Built-in procedural rig)* | N/A | Project Contributors | CC BY-NC-SA 4.0 |
 
 ---

@@ -8,7 +8,13 @@
     "languageChanged": "언어가 {{language}}(으)로 변경되었습니다.",
     "newGameStarted": "새 게임을 시작했습니다.",
     "gameResumed": "저장 데이터를 불러왔습니다 (점수: {{score}}).",
-    "saveCleared": "저장 데이터가 삭제되었습니다."
+    "saveCleared": "저장 데이터가 삭제되었습니다.",
+    "stageAutoSaved": "스테이지 클리어! 진행 상황이 자동 저장되었습니다.",
+    "upgradeSaved": "강화 내용이 저장되었습니다!"
+  },
+  "wave": {
+    "stage1Wave2": "웨이브 2 / 3 — 트리니티 학생 2명이 순차 증원 중!",
+    "stage1Wave3": "웨이브 3 / 3 — 거리 양쪽 끝에서 트리니티 학생 3명이 동시 출현!"
   },
   "combat": {
     "normalHit": "명중 -{{damage}}",
