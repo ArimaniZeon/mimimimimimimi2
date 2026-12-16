@@ -6,6 +6,11 @@ export interface WaveEnemySpawn {
   enemyId: EnemyArchetypeId;
   x: number;
   z: number;
+  /**
+   * Optional dynamic street-end placement:
+   * - 'far_end': spawns at whichever end of the street is FARTHER from the player so reinforcements visibly run in.
+   */
+  spawnAt?: 'fixed' | 'far_end';
   /** Delay in seconds after the wave starts before this enemy enters (for sequential reinforcements) */
   delaySec?: number;
 }
@@ -62,12 +67,12 @@ export const STAGE_REGISTRY: readonly StageDefinition[] = [
         spawns: [{ enemyId: 'trinity_mob', x: 0, z: -19.5, delaySec: 0 }],
       },
       {
-        // Wave 2: After Wave 1 dies, 2 Trinity Mobs reinforce sequentially at Wave 1's initial position
+        // Wave 2: After Wave 1 dies, 2 Trinity Mobs reinforce sequentially from the FARTHER street end and sprint in!
         waveNumber: 2,
         bannerKey: 'system:wave.stage1Wave2',
         spawns: [
-          { enemyId: 'trinity_mob', x: 0, z: -19.5, delaySec: 0 },
-          { enemyId: 'trinity_mob', x: 0, z: -19.5, delaySec: 1.7 },
+          { enemyId: 'trinity_mob', x: -1.1, z: -46, spawnAt: 'far_end', delaySec: 1.2 },
+          { enemyId: 'trinity_mob', x: 1.1, z: -46, spawnAt: 'far_end', delaySec: 2.9 },
         ],
       },
       {
@@ -75,9 +80,9 @@ export const STAGE_REGISTRY: readonly StageDefinition[] = [
         waveNumber: 3,
         bannerKey: 'system:wave.stage1Wave3',
         spawns: [
-          { enemyId: 'trinity_mob', x: -2.2, z: -35.5, delaySec: 0 },
-          { enemyId: 'trinity_mob', x: 2.2, z: -36.5, delaySec: 0 },
-          { enemyId: 'trinity_mob', x: 0, z: 16.5, delaySec: 0 },
+          { enemyId: 'trinity_mob', x: -2.2, z: -44, delaySec: 1.0 },
+          { enemyId: 'trinity_mob', x: 2.2, z: -45, delaySec: 1.0 },
+          { enemyId: 'trinity_mob', x: 0, z: 17.5, delaySec: 1.0 },
         ],
       },
     ],

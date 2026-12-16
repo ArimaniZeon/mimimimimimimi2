@@ -571,16 +571,29 @@ export class ShooterScene {
     const uid = this.nextEnemyUid++;
     const stats = { ...ENEMY_STATS_BY_ID[spec.enemyId] };
 
+    // Resolve dynamic far-end street spawn so reinforcements appear at the farther end and sprint in!
+    let spawnX = spec.x;
+    let spawnZ = spec.z;
+    if (spec.spawnAt === 'far_end') {
+      const northEndZ = -46;
+      const southEndZ = 17.5;
+      const playerZ = this.playerAnchor.position.z;
+      spawnZ =
+        Math.abs(playerZ - northEndZ) >= Math.abs(playerZ - southEndZ)
+          ? northEndZ
+          : southEndZ;
+    }
+
     const anchor = new THREE.Group();
     anchor.name = `enemy:${spec.enemyId}:${uid}`;
-    anchor.position.set(spec.x, 0, spec.z);
+    anchor.position.set(spawnX, 0, spawnZ);
 
-    // Ensure sequential spawns at the exact same coordinates don't perfectly overlap
+    // Ensure sequential spawns don't overlap each other
     for (const existing of this.enemies) {
       if (existing.phase === 'death') continue;
-      if (existing.anchor.position.distanceTo(anchor.position) < 1.0) {
+      if (existing.anchor.position.distanceTo(anchor.position) < 1.1) {
         anchor.position.x = THREE.MathUtils.clamp(
-          anchor.position.x + (uid % 2 === 0 ? 1.15 : -1.15),
+          anchor.position.x + (uid % 2 === 0 ? 1.3 : -1.3),
           this.streetMap.bounds.minX + 1.2,
           this.streetMap.bounds.maxX - 1.2,
         );
@@ -588,12 +601,14 @@ export class ShooterScene {
     }
 
     const hitboxMat = new THREE.MeshBasicMaterial({
-      visible: false,
+      visible: true,
       transparent: true,
       opacity: 0,
+      depthWrite: false,
+      colorWrite: false,
     });
-    const hitbox = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 1.56, 12), hitboxMat);
-    hitbox.position.set(0, 0.78, 0);
+    const hitbox = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.6, 12), hitboxMat);
+    hitbox.position.set(0, 0.8, 0);
     hitbox.userData.enemyUid = uid;
     anchor.add(hitbox);
 
@@ -608,6 +623,7 @@ export class ShooterScene {
     anchor.rotation.set(0, facingYaw, 0);
 
     this.scene.add(anchor);
+    anchor.updateMatrixWorld(true);
 
     const runtime: EnemyRuntime = {
       uid,
@@ -626,7 +642,8 @@ export class ShooterScene {
       inCover: false,
       activeCover: null,
       burstRemaining: 0,
-      decisionTimer: 0.45 + Math.random() * 0.45,
+      // Far-end reinforcements start running inward almost immediately so player spots them approaching!
+      decisionTimer: spec.spawnAt === 'far_end' ? 0.08 : 0.45 + Math.random() * 0.45,
       moveGoal: null,
       pendingCover: null,
       strafeSign: uid % 2 === 0 ? 1 : -1,
@@ -862,8 +879,8 @@ export class ShooterScene {
     const isLowCrouch =
       e.inCover &&
       (e.phase === 'kneel_idle' || e.phase === 'cover_enter' || e.phase === 'reload');
-    const height = isLowCrouch ? 0.96 : 1.56;
-    e.hitbox.scale.set(1, height / 1.56, 1);
+    const height = isLowCrouch ? 0.96 : 1.6;
+    e.hitbox.scale.set(1, height / 1.6, 1);
     e.hitbox.position.y = height / 2;
   }
 
@@ -1099,7 +1116,8 @@ export class ShooterScene {
 
     this.raycaster.setFromCamera(this.screenCenter, this.camera);
     this.raycaster.near = 0.2;
-    this.raycaster.far = this.playerStats.maxRange;
+    // Camera sits ~2.05-2.85m behind Miyo; allow camera ray extra reach then check exact muzzle-to-target maxRange below
+    this.raycaster.far = this.playerStats.maxRange + 5.0;
 
     const rayOrigin = this.raycaster.ray.origin;
     const rayDir = this.raycaster.ray.direction;
@@ -1163,16 +1181,6 @@ export class ShooterScene {
 
   private handleEnemyHit(e: EnemyRuntime): void {
     if (e.hp <= 0 || e.phase === 'death') return;
-
-    const shieldedByCover =
-      e.inCover &&
-      e.activeCover !== null &&
-      (e.phase === 'kneel_idle' || e.phase === 'cover_enter' || e.phase === 'reload');
-
-    if (shieldedByCover) {
-      this.callbacks.onCombatFeedback({ target: 'enemy', kind: 'cover_block', damage: 0 });
-      return;
-    }
 
     const res = resolveHitDamage(this.playerStats, e.stats);
 
@@ -1401,6 +1409,18 @@ export class ShooterScene {
 
       const movedDist = Math.hypot(e.anchor.position.x - prevX, e.anchor.position.z - prevZ);
       if (movedDist < 0.004) {
+        // Sidestep around street cover obstacles instead of getting stuck
+        if (distToPlayer > e.stats.maxRange - 1.2) {
+          e.strafeSign *= -1;
+          const sidestepX = THREE.MathUtils.clamp(
+            e.anchor.position.x + e.strafeSign * 2.8,
+            this.streetMap.bounds.minX + 1.2,
+            this.streetMap.bounds.maxX - 1.2,
+          );
+          e.moveGoal = new THREE.Vector3(sidestepX, 0, e.anchor.position.z + Math.sign(toPlayer.z) * 1.6);
+          e.pendingCover = null;
+          return;
+        }
         e.moveGoal = null;
         e.pendingCover = null;
         this.enterEnemyPhase(e, 'move_end');

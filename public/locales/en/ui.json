@@ -156,6 +156,7 @@
     }
   },
   "changelog": {
+    "v1_2_1": "Fixed Trinity Mob hitbox offset caused by off-axis baked props in NP0024_Body by centering models on Bip001, fixed cover-flanking hit detection, and moved Stage 1 Wave 2 reinforcements to run in from the farther street end.",
     "v1_2_0": "Added Trinity Mob (Trinity Mob.glb) with 3-wave Stage 1 ambush, newest-to-oldest Stage Select ready for branching/secret stages, fresh-start New Game progression, auto-save on stage clear, and Upgrade confirmation dialog.",
     "v1_1_1": "Fixed result overlay alignment so stats card sits strictly on the right with Miyo's 3D model clearly framed on the left; removed enemy HUD, moved Miyo's name & HP bar to top-left and Score to top-right.",
     "v1_1_0": "Removed full top HUD bar, added top-left HP/Score pause trigger with 50% gray mask and 3 fluorescent-green pause buttons plus auto-pause on screen lock/app switch; redesigned result screen (Miyo left, stats right, >50% HP Great Victory); removed Upgrade from title screen; credited lihaohong6 & kotonbu and simplified About modal.",

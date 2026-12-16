@@ -4,6 +4,11 @@ Version format: **`Ver.X-Y-Z`** (`X` = Major update, `Y` = Minor feature update,
 
 ---
 
+## Ver.1-2-1 (2026-12-16) — Bugfix
+- **Fixed Trinity Mob Hitbox Desync Bug**: `ModelLoader.normalizeModel` previously centered X/Z on the raw mesh bounding box, which shifted `Trinity_Mob.glb` by `-0.564m` off-center (outside its `0.44m` hitbox!) due to baked off-axis phone/bag props in `NP0024_Body`. Now centers strictly on the character's pelvis bone (`Bip001`), aligning the visual body 1:1 with the hitbox (`0, y, 0`).
+- **Fixed Cover Invincibility & Camera Ray Reach**: Removed unconditional `shieldedByCover` invincibility so flanking/headshots register accurately via physical cover raycast, and added camera-offset slack to `raycaster.far` before exact muzzle-to-target `maxRange` checking.
+- **Improved Stage 1 Wave 2 Reinforcement Pacing**: Wave 2 Trinity Mobs now appear sequentially (`1.2s` / `2.9s`) from whichever street end is **farther from the player** and visibly sprint down the street (with automatic cover sidestepping), giving players clear time to observe and prepare.
+
 ## Ver.1-2-0 (2026-12-16) — Minor Update
 - **New Enemy & Stage 1 Three-Wave System**: Imported `Trinity Mob.glb` (HP 10, ATK 20, Crit 5%/50%, Speed 1x, Evasion 10%, Defense 5%, Ammo 30, Range 20) with `SkeletonUtils.clone` multi-instance support. Stage 1 (Japanese Street) now features 3 waves of Trinity Mobs (Wave 1: 1 across street; Wave 2: 2 sequential reinforcements at Wave 1 spawn; Wave 3: 3 simultaneous reinforcements from both ends of the street, 2+1).
 - **Stage Select & Extensible Progression**: Added Stage Select screen ordered newest-to-oldest (unlocking Stage 2 vs Sunaookami Shiroko only after clearing Stage 1), with built-in architecture for future branching and hidden/secret stages. Continue goes directly to Stage Select once a stage is cleared.

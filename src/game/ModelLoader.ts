@@ -75,6 +75,7 @@ export class ModelLoader {
       const gltf = await this.gltfLoader.loadAsync(config.modelPath);
       const model = gltf.scene;
       let bodyMesh: THREE.Object3D | null = null;
+      let hipBone: THREE.Object3D | null = null;
 
       model.traverse((obj) => {
         if (/SkillProp|Dron/i.test(obj.name)) {
@@ -82,6 +83,9 @@ export class ModelLoader {
         }
         if (/Body$/i.test(obj.name) && (obj as THREE.Mesh).isMesh) {
           bodyMesh = obj;
+        }
+        if (obj.name === 'Bip001' || (!hipBone && /Pelvis$/i.test(obj.name))) {
+          hipBone = obj;
         }
         if ((obj as THREE.Mesh).isMesh) {
           const mesh = obj as THREE.Mesh;
@@ -102,7 +106,7 @@ export class ModelLoader {
         }
       });
 
-      this.normalizeModel(model, bodyMesh, targetHeight, config.rotationY ?? Math.PI);
+      this.normalizeModel(model, bodyMesh, hipBone, targetHeight, config.rotationY ?? Math.PI);
 
       const tpl: CachedTemplate = {
         config,
@@ -206,6 +210,7 @@ export class ModelLoader {
   private normalizeModel(
     model: THREE.Object3D,
     bodyMesh: THREE.Object3D | null,
+    hipBone: THREE.Object3D | null,
     targetHeight: number,
     rotationY: number,
   ): void {
@@ -225,7 +230,12 @@ export class ModelLoader {
 
     const scaledBox = new THREE.Box3().setFromObject(measureTarget);
     const center = new THREE.Vector3();
-    scaledBox.getCenter(center);
+    // Center X/Z on Bip001 (pelvis bone) so asymmetric baked props/weapons never shift the body away from its hitbox!
+    if (hipBone) {
+      hipBone.getWorldPosition(center);
+    } else {
+      scaledBox.getCenter(center);
+    }
 
     model.position.x -= center.x;
     model.position.z -= center.z;
