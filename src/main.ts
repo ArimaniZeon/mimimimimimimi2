@@ -63,14 +63,12 @@ async function bootstrap(): Promise<void> {
   const crosshair = document.getElementById('crosshair')!;
   const combatFeedbackEl = document.getElementById('combat-feedback')!;
   const hudStatusTrigger = document.getElementById('hud-status-trigger') as HTMLButtonElement;
-  const enemyHud = document.getElementById('enemy-hud')!;
+  const hudScoreBox = document.getElementById('hud-score-box')!;
   const controlsLayer = document.getElementById('controls-layer')!;
   const controlsHint = document.getElementById('controls-hint')!;
   const statHp = document.getElementById('stat-hp')!;
-  const statHpPill = statHp.closest('.stat-hp')!;
+  const playerHpFill = document.getElementById('player-hp-fill') as HTMLElement;
   const statScore = document.getElementById('stat-score')!;
-  const enemyHpText = document.getElementById('enemy-hp-text')!;
-  const enemyHpFill = document.getElementById('enemy-hp-fill') as HTMLElement;
   const joystickEl = document.getElementById('virtual-joystick')!;
   const btnCoverToggle = document.getElementById('btn-cover-toggle') as HTMLButtonElement;
   const aimFirePadEl = document.getElementById('aim-fire-pad')!;
@@ -311,12 +309,12 @@ async function bootstrap(): Promise<void> {
     },
     onHpChange: (hp, maxHp) => {
       statHp.textContent = `${hp} / ${maxHp}`;
-      statHpPill.classList.toggle('is-low', hp <= maxHp * 0.35);
+      const pct = Math.max(0, Math.min(100, (hp / Math.max(1, maxHp)) * 100));
+      playerHpFill.style.width = `${pct.toFixed(1)}%`;
+      hudStatusTrigger.classList.toggle('is-low', hp <= maxHp * 0.35);
     },
-    onEnemyHudChange: (enemy) => {
-      const pct = Math.max(0, Math.min(100, (enemy.hp / Math.max(1, enemy.maxHp)) * 100));
-      enemyHpFill.style.width = `${pct.toFixed(1)}%`;
-      enemyHpText.textContent = `${enemy.hp} / ${enemy.maxHp}`;
+    onEnemyHudChange: () => {
+      // Enemy identity and HP bar intentionally hidden during gameplay
     },
     onScoreChange: (score) => {
       statScore.textContent = String(score);
@@ -369,7 +367,7 @@ async function bootstrap(): Promise<void> {
       crosshair.classList.add('hidden');
       combatFeedbackEl.classList.add('hidden');
       hudStatusTrigger.classList.add('hidden');
-      enemyHud.classList.add('hidden');
+      hudScoreBox.classList.add('hidden');
       controlsLayer.classList.add('hidden');
       controlsHint.classList.add('hidden');
       renderResultCard(summary);
@@ -454,7 +452,7 @@ async function bootstrap(): Promise<void> {
     upgradeOverlay.classList.add('hidden');
     crosshair.classList.remove('hidden');
     hudStatusTrigger.classList.remove('hidden');
-    enemyHud.classList.remove('hidden');
+    hudScoreBox.classList.remove('hidden');
     controlsLayer.classList.remove('hidden');
     controlsHint.classList.remove('hidden');
     scene.setSceneMode('playing');
@@ -481,7 +479,7 @@ async function bootstrap(): Promise<void> {
     crosshair.classList.add('hidden');
     combatFeedbackEl.classList.add('hidden');
     hudStatusTrigger.classList.add('hidden');
-    enemyHud.classList.add('hidden');
+    hudScoreBox.classList.add('hidden');
     controlsLayer.classList.add('hidden');
     controlsHint.classList.add('hidden');
     titleScreen.classList.remove('hidden');

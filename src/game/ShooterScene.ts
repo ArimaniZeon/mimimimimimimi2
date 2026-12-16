@@ -374,6 +374,7 @@ export class ShooterScene {
       this.clearProjectiles();
       this.inCover = false;
       this.activeCover = null;
+      this.playerAnchor.position.set(0, 0, 5.5);
       this.playerAnchor.rotation.set(0, 0, 0);
       this.characterFacingYaw = 0;
       this.enemy.anchor.visible = false;
@@ -1739,30 +1740,38 @@ export class ShooterScene {
   }
 
   private updateShowcaseCamera(elapsed: number): void {
-    const sway = Math.sin(elapsed * 0.42) * (this.sceneMode === 'result' ? 0.16 : 0.32);
-    const distance = this.sceneMode === 'result' ? 2.65 : 2.55;
+    const isResult = this.sceneMode === 'result';
+    const sway = Math.sin(elapsed * 0.42) * (isResult ? 0.14 : 0.32);
+    const distance = isResult ? 2.65 : 2.55;
     const camX = this.playerAnchor.position.x + Math.sin(sway) * distance;
     const camZ = this.playerAnchor.position.z - Math.cos(sway) * distance;
-    const camY = this.sceneMode === 'result' ? 1.06 : 1.14;
+    const camY = isResult ? 1.02 : 1.14;
 
     const camPos = new THREE.Vector3(camX, camY, camZ);
-    const lookTarget = new THREE.Vector3(this.playerAnchor.position.x, 0.92, this.playerAnchor.position.z);
+    const lookTarget = new THREE.Vector3(
+      this.playerAnchor.position.x,
+      isResult ? 0.86 : 0.96,
+      this.playerAnchor.position.z,
+    );
 
-    // On Result Screen: frame Miyo cleanly on the LEFT half so stats card sits on the RIGHT half
-    if (this.sceneMode === 'result') {
-      const forward = lookTarget.clone().sub(camPos).normalize();
-      const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
-      lookTarget.addScaledVector(right, 0.72);
-      camPos.addScaledVector(right, 0.24);
-    }
-
-    this.camera.position.copy(camPos);
-    this.camera.lookAt(lookTarget);
     const showcaseFov = 50;
     if (Math.abs(this.camera.fov - showcaseFov) > 0.1) {
       this.camera.fov = showcaseFov;
       this.camera.updateProjectionMatrix();
     }
+
+    // On Result Screen: parallel-truck camera right so Miyo stands cleanly centered in the LEFT half (~28% X)
+    if (isResult) {
+      const forward = lookTarget.clone().sub(camPos).normalize();
+      const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+      const halfHeight = distance * Math.tan(THREE.MathUtils.degToRad(showcaseFov * 0.5));
+      const truckRight = halfHeight * this.camera.aspect * 0.44;
+      camPos.addScaledVector(right, truckRight);
+      lookTarget.addScaledVector(right, truckRight);
+    }
+
+    this.camera.position.copy(camPos);
+    this.camera.lookAt(lookTarget);
   }
 
   private updateGameplayCamera(dt: number, elapsed: number): void {

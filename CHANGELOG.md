@@ -4,6 +4,10 @@ Version format: **`Ver.X-Y-Z`** (`X` = Major update, `Y` = Minor feature update,
 
 ---
 
+## Ver.1-1-1 (2026-12-16) — Patch Fix
+- **Result Screen CSS Cascade & Camera Framing Fix**: Fixed `.overlay` overriding `.result-overlay` so the result card is strictly pushed to the right half without blurring the left side, and parallel-trucked the result showcase camera so Miyo's 3D model stands clearly in the open left space on all aspect ratios.
+- **In-Game HUD Update**: Removed enemy name and HP bar completely; top-left now displays Miyo's name and HP bar (clickable to pause), and top-right displays Score.
+
 ## Ver.1-1-0 (2026-12-16) — Minor Update
 - **In-Game HUD & Pause System**: Removed the full-width top bar; moved HP & Score to a clickable top-left cluster that pauses the game with a 50% gray mask and 3 centered fluorescent-green buttons (`Resume Game`, `Restart Stage`, `Return to Title`). Added forced auto-pause when locking mobile screen or switching PC/mobile apps.
 - **Result Screen Split Layout & 50% Victory Rule**: Great Victory now triggers at `> 50%` remaining HP (Mediocre `<= 50%`, Defeat when HP reaches 0); framed Miyo cleanly on the left (`Victory_End` / `Vital_Panic` / `Vital_Dying_ing`) with combat metrics on the right.

@@ -109,34 +109,26 @@
       <!-- Floating Combat Feedback near Crosshair -->
       <div id="combat-feedback" class="combat-feedback hidden" aria-live="polite"></div>
 
-      <!-- Top-Left Clickable HP & Score Cluster (Tap/Click to Pause; No Full Top Bar) -->
+      <!-- Top-Left Clickable Miyo Name & HP Bar (Tap/Click to Pause) -->
       <button
         id="hud-status-trigger"
-        class="hud-status-trigger hidden"
+        class="hud-player-card hidden"
         type="button"
         aria-label="Pause Game"
       >
-        <span class="stat-pill stat-hp">
-          <span class="stat-label" data-i18n="ui:hud.hp">HP</span>
-          <span id="stat-hp" class="stat-value">100 / 100</span>
-        </span>
-        <span class="stat-pill">
-          <span class="stat-label" data-i18n="ui:hud.score">SCORE</span>
-          <span id="stat-score" class="stat-value">0</span>
-        </span>
+        <div class="player-hud-header">
+          <span class="player-hud-name" data-i18n="ui:characters.miyo">Sakurai Miyo</span>
+          <span id="stat-hp" class="player-hud-hp-text">100 / 100</span>
+        </div>
+        <div class="player-hp-track">
+          <div id="player-hp-fill" class="player-hp-fill" style="width: 100%"></div>
+        </div>
       </button>
 
-      <!-- Minimal Floating Enemy Boss HP Bar (Top-Right) -->
-      <div id="enemy-hud" class="enemy-hud enemy-hud-floating hidden">
-        <div class="enemy-hud-header">
-          <span id="enemy-name" class="enemy-name" data-i18n="ui:characters.shiroko">
-            Sunaookami Shiroko
-          </span>
-          <span id="enemy-hp-text" class="enemy-hp-text">100 / 100</span>
-        </div>
-        <div class="enemy-hp-track">
-          <div id="enemy-hp-fill" class="enemy-hp-fill" style="width: 100%"></div>
-        </div>
+      <!-- Top-Right Score Display (Enemy Name & HP Bar Removed) -->
+      <div id="hud-score-box" class="hud-score-floating hidden">
+        <span class="stat-label" data-i18n="ui:hud.score">SCORE</span>
+        <span id="stat-score" class="stat-value">0</span>
       </div>
 
       <!-- Pause Overlay (50% Gray Mask + 3 Centered Fluorescent Green Buttons) -->
@@ -467,7 +459,7 @@
           <!-- Game Version Footer at the Very Bottom of About Modal -->
           <footer class="about-version-footer">
             <span data-i18n="ui:about.versionLabel">Version</span>
-            <strong id="about-version-number">Ver.1-1-0</strong>
+            <strong id="about-version-number">Ver.1-1-1</strong>
           </footer>
         </div>
       </section>

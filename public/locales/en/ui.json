@@ -132,6 +132,7 @@
     }
   },
   "changelog": {
+    "v1_1_1": "Fixed result overlay alignment so stats card sits strictly on the right with Miyo's 3D model clearly framed on the left; removed enemy HUD, moved Miyo's name & HP bar to top-left and Score to top-right.",
     "v1_1_0": "Removed full top HUD bar, added top-left HP/Score pause trigger with 50% gray mask and 3 fluorescent-green pause buttons plus auto-pause on screen lock/app switch; redesigned result screen (Miyo left, stats right, >50% HP Great Victory); removed Upgrade from title screen; credited lihaohong6 & kotonbu and simplified About modal.",
     "v1_0_1": "Fixed the PWA App Icon halo to accurately match Sakurai Miyo's authentic floral loop halo from Miyo.glb, and added automated GitHub Pages deployment.",
     "v1_0_0": "Added 9-stat Miyo Upgrade System with stage Skill Points, AI enemy Sunaookami Shiroko (Shiroko.glb), forced mobile landscape UI with camera-safe margins, blue cover / green reload / hold-to-aim tap-to-fire controls, PWA home-screen install icon, and version log.",
