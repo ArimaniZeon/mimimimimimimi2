@@ -27,9 +27,19 @@ import { AimFirePad } from './ui/AimFirePad';
 function registerPwaServiceWorker(): void {
   if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {
-        // Ignore SW registration failure in unsupported environments
-      });
+      navigator.serviceWorker
+        .register('./sw.js')
+        .then((reg) => {
+          // Check for new deployments whenever the user reopens the installed Home Screen PWA
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+              reg.update().catch(() => {});
+            }
+          });
+        })
+        .catch(() => {
+          // Ignore SW registration failure in unsupported environments
+        });
     });
   }
 }
