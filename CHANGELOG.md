@@ -1,0 +1,25 @@
+# Changelog — Mimimimimimimi! II
+
+Version format: **`Ver.X-Y-Z`** (`X` = Major update, `Y` = Minor feature update, `Z` = Patch / bugfix)
+
+---
+
+## Ver.1-0-0 (2026-12-16) — Major Update
+- **Character Upgrade System**: Added persistent progression for Sakurai Miyo with Skill Points awarded per stage result (`Defeat: 0`, `Mediocre: 1`, `Great Victory: 2`). Added 9 upgradeable stats (HP, Attack, Crit Rate, Crit Damage, Speed, Evasion, Defense, Max Ammo [5–9], Max Range [30–70]).
+- **AI Enemy Combatant (Sunaookami Shiroko)**: Replaced firing-range targets with AI-controlled `Shiroko.glb` using the exact same GLB action/cover/reload state machine and full combat stats (HP 100, ATK 20, Crit 20%/200%, Evasion 40%, Defense 20%, Ammo 30, Range 20).
+- **Forced Mobile Landscape & Ergonomic UI**: Enforced landscape layout on mobile with safe-area notch/camera cutout protection; added blue circular Cover toggle above the left joystick (grayed out when away from cover), bottom-right Hold-to-Aim / Quick-Tap-to-Fire orb, and green circular Reload button with bullet icon & ammo counter above it.
+- **PWA Home Screen Install & Custom Icon**: Added `manifest.webmanifest`, Service Worker, and custom sakura-pink App Icon featuring Miyo's glowing fluorescent-green floral petal halo and 45°-angled Italian Vetterli rifle.
+- **Version Tracking & Update Log**: Added `Ver.X-Y-Z` footer and changelog history inside the About modal.
+
+## Ver.0-3-0 (2026-12-15) — Minor Update
+- Locked character rendering strictly to pure **Unlit** (`MeshBasicMaterial`) and removed Toon Shader toggles.
+- Implemented full `Miyo.glb` animation state machine (`Victory_Start`, `Victory_End`, `Vital_Dying_ing`, `Vital_Panic`, `Exs_Cutin_01..03`, `Exs`, `Normal_Attack_*`, `Kneel_Attack_*`, `Normal_Reload`, `Kneel_Reload`, `Move_Ing`, `Move_End_Normal`, `Move_End_Kneel`, `Vital_Death`).
+- Added circular analog orb joystick (`VirtualJoystick`), direct red-crosshair aiming without a separate shooting mode, and Web Audio sound/settings management.
+
+## Ver.0-2-0 (2026-12-15) — Minor Update
+- Built 3D Japanese street arena (`JapaneseStreetMap`) with townhouses, shop signs, lanterns, vending machines, torii gate, and tactical street covers.
+- Added `localStorage` save/continue persistence (`SaveManager`).
+
+## Ver.0-1-0 (2026-12-15) — Initial Foundation
+- Initialized Vite + TypeScript + Three.js + Capacitor project scaffold.
+- Implemented 5-language external JSON localization (`en`, `zh-TW`, `zh-CN`, `ja`, `ko`), locale validator, dual-license docs, and GLB model loader pipeline.

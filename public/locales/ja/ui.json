@@ -1,0 +1,142 @@
+{
+  "game": {
+    "title": "ミミミミミミミ！ II",
+    "subtitle": "3D キャラクター・タクティカルシューター"
+  },
+  "rotate": {
+    "title": "端末を横向きにしてください",
+    "desc": "このゲームは横画面専用です。スマートフォンを横に回転してプレイしてください。"
+  },
+  "titleMenu": {
+    "start": "ゲーム開始",
+    "continue": "続きから",
+    "upgrade": "キャラ強化",
+    "settings": "設定",
+    "about": "このゲームについて"
+  },
+  "hud": {
+    "hp": "HP",
+    "score": "スコア",
+    "ammo": "弾薬",
+    "stageTargets": "敵",
+    "portrait": "縦画面",
+    "landscape": "横画面",
+    "targetsHit": "命中数: {{count}}",
+    "coverPrompt": "C キーまたは青い遮蔽ボタンで遮蔽物に隠れる",
+    "controlsHint": "WASD 移動 · マウス照準 · 左クリック / スペース 射撃 · C 遮蔽 · R リロード"
+  },
+  "buttons": {
+    "fire": "射撃",
+    "reload": "リロード",
+    "cover": "遮蔽",
+    "standUp": "立つ",
+    "upgrade": "強化",
+    "story": "ストーリー",
+    "settings": "設定",
+    "title": "タイトル",
+    "retry": "もう一度",
+    "info": "情報",
+    "next": "次へ",
+    "skip": "スキップ",
+    "close": "閉じる"
+  },
+  "result": {
+    "victoryTitle": "大勝利！",
+    "mediocreTitle": "クリア",
+    "defeatTitle": "敗北",
+    "scoreLabel": "最終スコア",
+    "hitsLabel": "撃破した敵",
+    "hpLabel": "残り HP",
+    "spEarnedLabel": "獲得スキルポイント",
+    "spTotalLabel": "所持スキルポイント"
+  },
+  "upgrade": {
+    "title": "キャラクター強化 — 桜井ミヨ",
+    "availableSp": "残りポイント",
+    "maxBadge": "MAX",
+    "unitDistance": "u",
+    "stats": {
+      "hp": {
+        "name": "HP（体力）",
+        "desc": "最大 HP を上昇（1pt ごとに +50、最大 500）"
+      },
+      "attack": {
+        "name": "攻撃力",
+        "desc": "ヴェッテルリ小銃の弾丸威力（1pt ごとに +10、最大 100）"
+      },
+      "critRate": {
+        "name": "会心率",
+        "desc": "命中時の会心発動率（1pt ごとに +5%、最大 100%）"
+      },
+      "critDamage": {
+        "name": "会心ダメージ",
+        "desc": "会心発動時のダメージ倍率（1pt ごとに +10%、最大 500%）"
+      },
+      "speed": {
+        "name": "速度",
+        "desc": "移動・射撃・リロードなど全アクションを高速化（1pt ごとに +0.2倍、最大 3.0倍）"
+      },
+      "evasion": {
+        "name": "回避率",
+        "desc": "被弾時に確率でダメージを完全回避（1pt ごとに +5%、最大 50%）"
+      },
+      "defense": {
+        "name": "防御度",
+        "desc": "被弾時に確率でダメージを半減（1pt ごとに +5%、最大 50%）"
+      },
+      "maxAmmo": {
+        "name": "最大装弾数",
+        "desc": "ヴェッテルリ小銃の最大装弾数（1pt ごとに +1、最大 9発）"
+      },
+      "maxRange": {
+        "name": "最大射程",
+        "desc": "弾丸の有効射程距離（1pt ごとに +5u、最大 70u）"
+      }
+    }
+  },
+  "settings": {
+    "title": "プレイ設定",
+    "language": "表示言語",
+    "volume": "音量",
+    "mute": "ミュート",
+    "muteOn": "ミュート中",
+    "muteOff": "音声オン",
+    "clearSave": "セーブデータ削除"
+  },
+  "about": {
+    "title": "このゲームについて",
+    "creditsHeading": "スタッフクレジット",
+    "linksHeading": "GitHub リンク",
+    "changelogHeading": "更新履歴",
+    "versionLabel": "バージョン",
+    "githubAuthor": "開発者 GitHub（ArimaniZeon）",
+    "githubModels": "キャラクターモデル（BlueArchiveModels）",
+    "roles": {
+      "director": "企画・ディレクター",
+      "scenario": "シナリオ・セリフ",
+      "programming": "プログラム・システム",
+      "models": "キャラクターモデル",
+      "qa": "雑務・デバッグ"
+    },
+    "members": {
+      "director": "桜井ミヨ",
+      "scenario": "桜井ミヨ",
+      "programming": "Google Antigravity",
+      "models": "BlueArchiveModels",
+      "qa": "ArimaniZeon"
+    }
+  },
+  "changelog": {
+    "v1_0_0": "ミヨの9項目キャラクター強化システムとリザルトSP報酬を追加。ターゲットを廃止しAI敵「砂狼シロコ（Shiroko.glb）」を実装。スマホ横画面強制とカメラ切り欠き対策、青い遮蔽ボタン・緑のリロードボタン・長押し照準／タップ射撃パッド、PWAホーム画面追加アイコン、バージョン表示・更新履歴を実装。",
+    "v0_3_0": "Unlit無光照シェーディング専用化とToon Shader削除。Miyo.glb全モーション状態遷移、アナログ球体ジョイスティック、照準直結射撃、音量設定を実装。",
+    "v0_2_0": "遮蔽物付きの日本商店街3Dマップとセーブデータ継続機能を構築。",
+    "v0_1_0": "Vite + Three.js + Capacitor基盤、5言語外部JSONローカライズ、GLBモデルローダーを構築。"
+  },
+  "characters": {
+    "miyo": "桜井ミヨ",
+    "shiroko": "砂狼シロコ"
+  },
+  "modal": {
+    "aboutTitle": "このゲームについて"
+  }
+}

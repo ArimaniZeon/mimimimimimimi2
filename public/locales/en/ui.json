@@ -1,0 +1,142 @@
+{
+  "game": {
+    "title": "Mimimimimimimi! II",
+    "subtitle": "3D Tactical Character Shooter"
+  },
+  "rotate": {
+    "title": "Please Rotate Your Device",
+    "desc": "This game is designed for landscape mode. Turn your phone horizontally to play."
+  },
+  "titleMenu": {
+    "start": "Start Game",
+    "continue": "Continue",
+    "upgrade": "Character Upgrade",
+    "settings": "Settings",
+    "about": "About"
+  },
+  "hud": {
+    "hp": "HP",
+    "score": "SCORE",
+    "ammo": "AMMO",
+    "stageTargets": "ENEMY",
+    "portrait": "PORTRAIT",
+    "landscape": "LANDSCAPE",
+    "targetsHit": "Hits: {{count}}",
+    "coverPrompt": "Press C / Tap Cover to hide behind cover",
+    "controlsHint": "WASD Move · Mouse Aim · Left-Click / Space Fire · C Cover · R Reload"
+  },
+  "buttons": {
+    "fire": "FIRE",
+    "reload": "Reload",
+    "cover": "Cover",
+    "standUp": "Stand",
+    "upgrade": "Upgrade",
+    "story": "Story",
+    "settings": "Settings",
+    "title": "Title",
+    "retry": "Play Again",
+    "info": "About",
+    "next": "Next",
+    "skip": "Skip",
+    "close": "Close"
+  },
+  "result": {
+    "victoryTitle": "GREAT VICTORY!",
+    "mediocreTitle": "STAGE CLEARED",
+    "defeatTitle": "DEFEAT",
+    "scoreLabel": "Final Score",
+    "hitsLabel": "Enemy Defeated",
+    "hpLabel": "Remaining HP",
+    "spEarnedLabel": "Skill Points Earned",
+    "spTotalLabel": "Available Skill Points"
+  },
+  "upgrade": {
+    "title": "Character Upgrade — Sakurai Miyo",
+    "availableSp": "Available SP",
+    "maxBadge": "MAX",
+    "unitDistance": "u",
+    "stats": {
+      "hp": {
+        "name": "HP",
+        "desc": "Maximum health capacity (+50 per pt, max 500)"
+      },
+      "attack": {
+        "name": "Attack Power",
+        "desc": "Italian Vetterli bullet damage (+10 per pt, max 100)"
+      },
+      "critRate": {
+        "name": "Crit Rate",
+        "desc": "Chance to deal a critical hit (+5% per pt, max 100%)"
+      },
+      "critDamage": {
+        "name": "Crit Damage",
+        "desc": "Damage multiplier on critical hits (+10% per pt, max 500%)"
+      },
+      "speed": {
+        "name": "Speed",
+        "desc": "Accelerates walking, firing, and reloading (+0.2x per pt, max 3.0x)"
+      },
+      "evasion": {
+        "name": "Evasion",
+        "desc": "Chance to completely dodge incoming bullets (+5% per pt, max 50%)"
+      },
+      "defense": {
+        "name": "Defense",
+        "desc": "Chance to halve incoming bullet damage (+5% per pt, max 50%)"
+      },
+      "maxAmmo": {
+        "name": "Max Ammo",
+        "desc": "Vetterli magazine capacity (+1 per pt, max 9)"
+      },
+      "maxRange": {
+        "name": "Max Range",
+        "desc": "Maximum effective bullet range (+5u per pt, max 70u)"
+      }
+    }
+  },
+  "settings": {
+    "title": "Game Settings",
+    "language": "Display Language",
+    "volume": "Master Volume",
+    "mute": "Mute Audio",
+    "muteOn": "Muted",
+    "muteOff": "Sound On",
+    "clearSave": "Delete Save Data"
+  },
+  "about": {
+    "title": "About This Game",
+    "creditsHeading": "Credits",
+    "linksHeading": "GitHub & Links",
+    "changelogHeading": "Update History",
+    "versionLabel": "Version",
+    "githubAuthor": "Developer GitHub (ArimaniZeon)",
+    "githubModels": "3D Models Repository (BlueArchiveModels)",
+    "roles": {
+      "director": "Planning & Director",
+      "scenario": "Scenario & Dialogue",
+      "programming": "Programming & Systems",
+      "models": "Character Models",
+      "qa": "Misc. & Debugging"
+    },
+    "members": {
+      "director": "Sakurai Miyo",
+      "scenario": "Sakurai Miyo",
+      "programming": "Google Antigravity",
+      "models": "BlueArchiveModels",
+      "qa": "ArimaniZeon"
+    }
+  },
+  "changelog": {
+    "v1_0_0": "Added 9-stat Miyo Upgrade System with stage Skill Points, AI enemy Sunaookami Shiroko (Shiroko.glb), forced mobile landscape UI with camera-safe margins, blue cover / green reload / hold-to-aim tap-to-fire controls, PWA home-screen install icon, and version log.",
+    "v0_3_0": "Locked character rendering to pure Unlit, completed full Miyo.glb animation state machine, added circular orb joystick, direct crosshair shooting, and audio settings.",
+    "v0_2_0": "Built 3D Japanese street arena with tactical covers and localStorage save persistence.",
+    "v0_1_0": "Initial project setup with Vite, Three.js, Capacitor, 5-language JSON localization, and GLB model loader."
+  },
+  "characters": {
+    "miyo": "Sakurai Miyo",
+    "shiroko": "Sunaookami Shiroko"
+  },
+  "modal": {
+    "aboutTitle": "About This Game"
+  }
+}

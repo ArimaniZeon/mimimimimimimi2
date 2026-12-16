@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Soft Sakura Pink Background Gradient -->
+    <radialGradient id="pinkBg" cx="50%" cy="46%" r="68%">
+      <stop offset="0%" stop-color="#ffd1e1" />
+      <stop offset="55%" stop-color="#f9a3c1" />
+      <stop offset="100%" stop-color="#e5729c" />
+    </radialGradient>
+
+    <!-- Fluorescent Neon Green Halo Glow -->
+    <filter id="haloGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="10" result="blur1" />
+      <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="blur2" />
+      <feMerge>
+        <feMergeNode in="blur1" />
+        <feMergeNode in="blur2" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    <!-- Drop Shadow for Vetterli Rifle (SVG 1.1 compatible for Inkscape & all browsers) -->
+    <filter id="rifleShadow" x="-18%" y="-18%" width="136%" height="136%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="7" result="blur" />
+      <feOffset in="blur" dx="0" dy="8" result="offsetBlur" />
+      <feFlood flood-color="#4d142c" flood-opacity="0.5" result="shadowColor" />
+      <feComposite in="shadowColor" in2="offsetBlur" operator="in" result="coloredShadow" />
+      <feMerge>
+        <feMergeNode in="coloredShadow" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    <!-- Rifle Wood Stock Gradient -->
+    <linearGradient id="woodGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#b97848" />
+      <stop offset="48%" stop-color="#8b4f28" />
+      <stop offset="100%" stop-color="#5d3015" />
+    </linearGradient>
+
+    <!-- Rifle Blued Steel Gradient -->
+    <linearGradient id="steelGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#6b7788" />
+      <stop offset="45%" stop-color="#333c48" />
+      <stop offset="100%" stop-color="#191f28" />
+    </linearGradient>
+
+    <!-- Brass Hardware Gradient -->
+    <linearGradient id="brassGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f4dc95" />
+      <stop offset="50%" stop-color="#c9a148" />
+      <stop offset="100%" stop-color="#8b6923" />
+    </linearGradient>
+  </defs>
+
+  <!-- 1. Pink Background -->
+  <rect width="512" height="512" rx="108" fill="url(#pinkBg)" />
+  <rect x="14" y="14" width="484" height="484" rx="96" fill="none" stroke="#ffffff" stroke-opacity="0.32" stroke-width="4" />
+
+  <!-- 2. Centered Fluorescent Green Floral Petal Halo (Sakurai Miyo) -->
+  <g transform="translate(256, 256)" filter="url(#haloGlow)">
+    <!-- Outer luminous thin halo ring -->
+    <circle r="158" fill="none" stroke="#39ff9c" stroke-width="11" stroke-opacity="0.92" />
+    <circle r="158" fill="none" stroke="#d8ffee" stroke-width="3.5" />
+
+    <!-- Inner geometric floral ring -->
+    <circle r="102" fill="none" stroke="#4dffad" stroke-width="8" stroke-opacity="0.95" />
+    <circle r="102" fill="none" stroke="#e4fff4" stroke-width="2.5" />
+
+    <!-- 5 Sakura-style Fluorescent Green Petals radiating around the center -->
+    <g stroke="#29ff94" stroke-width="8" stroke-linejoin="round" fill="#6bffba" fill-opacity="0.28">
+      <path d="M 0,-72 C 30,-96 42,-142 18,-178 C 8,-166 0,-158 0,-158 C 0,-158 -8,-166 -18,-178 C -42,-142 -30,-96 0,-72 Z" transform="rotate(0)" />
+      <path d="M 0,-72 C 30,-96 42,-142 18,-178 C 8,-166 0,-158 0,-158 C 0,-158 -8,-166 -18,-178 C -42,-142 -30,-96 0,-72 Z" transform="rotate(72)" />
+      <path d="M 0,-72 C 30,-96 42,-142 18,-178 C 8,-166 0,-158 0,-158 C 0,-158 -8,-166 -18,-178 C -42,-142 -30,-96 0,-72 Z" transform="rotate(144)" />
+      <path d="M 0,-72 C 30,-96 42,-142 18,-178 C 8,-166 0,-158 0,-158 C 0,-158 -8,-166 -18,-178 C -42,-142 -30,-96 0,-72 Z" transform="rotate(216)" />
+      <path d="M 0,-72 C 30,-96 42,-142 18,-178 C 8,-166 0,-158 0,-158 C 0,-158 -8,-166 -18,-178 C -42,-142 -30,-96 0,-72 Z" transform="rotate(288)" />
+    </g>
+
+    <!-- Crisp bright white-green petal highlights -->
+    <g stroke="#e0fff2" stroke-width="2.6" stroke-linejoin="round" fill="none">
+      <path d="M 0,-76 C 24,-98 34,-138 15,-168 C 7,-158 0,-152 0,-152 C 0,-152 -7,-158 -15,-168 C -34,-138 -24,-98 0,-76 Z" transform="rotate(0)" />
+      <path d="M 0,-76 C 24,-98 34,-138 15,-168 C 7,-158 0,-152 0,-152 C 0,-152 -7,-158 -15,-168 C -34,-138 -24,-98 0,-76 Z" transform="rotate(72)" />
+      <path d="M 0,-76 C 24,-98 34,-138 15,-168 C 7,-158 0,-152 0,-152 C 0,-152 -7,-158 -15,-168 C -34,-138 -24,-98 0,-76 Z" transform="rotate(144)" />
+      <path d="M 0,-76 C 24,-98 34,-138 15,-168 C 7,-158 0,-152 0,-152 C 0,-152 -7,-158 -15,-168 C -34,-138 -24,-98 0,-76 Z" transform="rotate(216)" />
+      <path d="M 0,-76 C 24,-98 34,-138 15,-168 C 7,-158 0,-152 0,-152 C 0,-152 -7,-158 -15,-168 C -34,-138 -24,-98 0,-76 Z" transform="rotate(288)" />
+    </g>
+
+    <!-- Small inner petal core -->
+    <circle r="34" fill="none" stroke="#39ff9c" stroke-width="6" />
+    <circle r="14" fill="#d8ffee" />
+  </g>
+
+  <!-- 3. Italian Vetterli M1870/87 Bolt-Action Rifle overlaid ON TOP at 45° -->
+  <!-- Horizontal base: muzzle on LEFT (-218), buttstock on RIGHT (+218); rotate(45) -> muzzle TOP-LEFT, buttstock BOTTOM-RIGHT -->
+  <g transform="translate(256, 256) rotate(45)" filter="url(#rifleShadow)">
+    <!-- Long Steel Barrel -->
+    <rect x="-222" y="-12" width="234" height="12" rx="2.5" fill="url(#steelGrad)" stroke="#141820" stroke-width="2" />
+    <!-- Muzzle Crown & Front Sight Post (top-left end) -->
+    <rect x="-226" y="-13" width="9" height="14" rx="1.5" fill="#252c36" stroke="#141820" stroke-width="1.5" />
+    <path d="M -212,-12 L -206,-24 L -198,-12 Z" fill="#2c3440" stroke="#141820" stroke-width="1.5" />
+    <!-- Cleaning Rod under barrel -->
+    <rect x="-214" y="2" width="168" height="4.5" rx="2" fill="#8b96a6" stroke="#1b2029" stroke-width="1.2" />
+
+    <!-- Full-length Wooden Forend + Wrist + Buttstock -->
+    <path
+      d="M -180,-3
+         L 20,-3
+         L 54,0
+         C 76,2 92,4 114,-4
+         L 210,-16
+         L 216,32
+         L 116,24
+         C 88,22 72,18 52,16
+         L -176,12
+         C -182,12 -184,3 -180,-3 Z"
+      fill="url(#woodGrad)"
+      stroke="#3b1d0c"
+      stroke-width="2.5"
+      stroke-linejoin="round"
+    />
+
+    <!-- Wood Grain Highlight -->
+    <path d="M -166,3 L 40,5 M 98,10 L 198,2 M 104,17 L 200,19" stroke="#d59a68" stroke-opacity="0.35" stroke-width="2" stroke-linecap="round" />
+
+    <!-- Steel Buttplate (bottom-right end) -->
+    <path d="M 206,-16 L 217,-16 L 222,33 L 210,32 Z" fill="url(#steelGrad)" stroke="#141820" stroke-width="2" />
+
+    <!-- Vetterli-Vitali 4/5-round Box Magazine Housing -->
+    <path d="M -16,12 L 26,12 L 22,33 L -12,31 Z" fill="url(#steelGrad)" stroke="#141820" stroke-width="2" />
+
+    <!-- Trigger Guard & Trigger -->
+    <path d="M 28,14 C 32,34 62,34 68,17" fill="none" stroke="#252c36" stroke-width="4.5" stroke-linecap="round" />
+    <path d="M 48,14 C 46,22 44,25 49,27" fill="none" stroke="#cfd6df" stroke-width="2.5" stroke-linecap="round" />
+
+    <!-- Rear Tangent Sight -->
+    <rect x="-78" y="-19" width="26" height="8" rx="1.5" fill="#2c3440" stroke="#141820" stroke-width="1.5" />
+
+    <!-- Receiver & Bolt-Action Mechanism -->
+    <rect x="-24" y="-15" width="74" height="19" rx="3" fill="url(#steelGrad)" stroke="#141820" stroke-width="2" />
+    <!-- Bolt Sleeve & Cocking Piece -->
+    <rect x="6" y="-17" width="44" height="10" rx="3" fill="#9aa5b5" stroke="#141820" stroke-width="1.6" />
+    <!-- Bolt Handle & Ball Knob -->
+    <line x1="28" y1="-12" x2="36" y2="-28" stroke="#cfd8e3" stroke-width="4.5" stroke-linecap="round" />
+    <circle cx="38" cy="-30" r="6.5" fill="#d9e2ec" stroke="#1e242e" stroke-width="2" />
+
+    <!-- Barrel Bands (Brass/Steel Rings classic to Italian Vetterli) -->
+    <rect x="-172" y="-13" width="11" height="26" rx="2" fill="url(#brassGrad)" stroke="#4d3812" stroke-width="1.5" />
+    <rect x="-106" y="-13" width="10" height="27" rx="2" fill="url(#brassGrad)" stroke="#4d3812" stroke-width="1.5" />
+    <rect x="-42" y="-13" width="9" height="28" rx="2" fill="url(#brassGrad)" stroke="#4d3812" stroke-width="1.5" />
+
+    <!-- Sling Swivel Rings -->
+    <circle cx="-101" cy="18" r="4.5" fill="none" stroke="#333c48" stroke-width="2.2" />
+    <circle cx="154" cy="28" r="4.5" fill="none" stroke="#333c48" stroke-width="2.2" />
+  </g>
+</svg>

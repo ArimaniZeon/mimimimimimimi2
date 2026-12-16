@@ -1,0 +1,142 @@
+{
+  "game": {
+    "title": "咪咪咪咪咪咪咪！ II",
+    "subtitle": "3D 角色战术射击游戏"
+  },
+  "rotate": {
+    "title": "请将手机横向放置",
+    "desc": "本游戏强制使用横屏游玩，请旋转您的手机至横向模式。"
+  },
+  "titleMenu": {
+    "start": "开始游戏",
+    "continue": "继续游戏",
+    "upgrade": "角色强化",
+    "settings": "游玩设置",
+    "about": "关于游戏"
+  },
+  "hud": {
+    "hp": "HP",
+    "score": "分数",
+    "ammo": "弹药",
+    "stageTargets": "敌人",
+    "portrait": "竖屏模式",
+    "landscape": "横屏模式",
+    "targetsHit": "命中次数：{{count}}",
+    "coverPrompt": "按 C 键或点击蓝色掩体键躲藏于掩体后方",
+    "controlsHint": "WASD 移动 · 鼠标瞄准 · 左键 / 空格键 射击 · C 掩体 · R 换弹"
+  },
+  "buttons": {
+    "fire": "射击",
+    "reload": "换弹",
+    "cover": "掩体",
+    "standUp": "起身",
+    "upgrade": "角色强化",
+    "story": "剧情",
+    "settings": "设置",
+    "title": "标题",
+    "retry": "再玩一次",
+    "info": "关于",
+    "next": "下一句",
+    "skip": "跳过",
+    "close": "关闭"
+  },
+  "result": {
+    "victoryTitle": "大胜利！",
+    "mediocreTitle": "勉强过关",
+    "defeatTitle": "战败",
+    "scoreLabel": "最终分数",
+    "hitsLabel": "击败敌人",
+    "hpLabel": "剩余 HP",
+    "spEarnedLabel": "获得升级点数",
+    "spTotalLabel": "当前可用点数"
+  },
+  "upgrade": {
+    "title": "角色强化 — 樱井美代",
+    "availableSp": "可用点数",
+    "maxBadge": "已满级",
+    "unitDistance": "单位",
+    "stats": {
+      "hp": {
+        "name": "HP（生命值）",
+        "desc": "提升最大生命值长度（每点 +50，上限 500）"
+      },
+      "attack": {
+        "name": "攻击力",
+        "desc": "提升意大利维特利步枪子弹威力（每点 +10，上限 100）"
+      },
+      "critRate": {
+        "name": "暴击率",
+        "desc": "命中时依概率发动暴击（每点 +5%，上限 100%）"
+      },
+      "critDamage": {
+        "name": "暴击伤害",
+        "desc": "发动暴击时的伤害倍率（每点 +10%，上限 500%）"
+      },
+      "speed": {
+        "name": "速度",
+        "desc": "步行、奔跑、开枪、上膛等所有动作增速（每点 +0.2 倍，上限 3.0 倍）"
+      },
+      "evasion": {
+        "name": "闪避率",
+        "desc": "被子弹射中时依概率免疫伤害（每点 +5%，上限 50%）"
+      },
+      "defense": {
+        "name": "防御度",
+        "desc": "被子弹射中时依概率减免一半伤害（每点 +5%，上限 50%）"
+      },
+      "maxAmmo": {
+        "name": "最大装弹数",
+        "desc": "提升意大利维特利最大弹仓容量（每点 +1，上限 9 发）"
+      },
+      "maxRange": {
+        "name": "最远射程",
+        "desc": "提升子弹最远有效射程（每点 +5 单位，上限 70 单位）"
+      }
+    }
+  },
+  "settings": {
+    "title": "游玩设置",
+    "language": "显示语言",
+    "volume": "声音大小",
+    "mute": "静音开关",
+    "muteOn": "已静音",
+    "muteOff": "开启声音",
+    "clearSave": "清除存档"
+  },
+  "about": {
+    "title": "关于游戏",
+    "creditsHeading": "制作组名单",
+    "linksHeading": "GitHub 相关链接",
+    "changelogHeading": "更新记录",
+    "versionLabel": "当前版本",
+    "githubAuthor": "开发者 GitHub（ArimaniZeon）",
+    "githubModels": "角色模型项目（BlueArchiveModels）",
+    "roles": {
+      "director": "企划・总监",
+      "scenario": "剧本・对白",
+      "programming": "程序・系统",
+      "models": "角色模型",
+      "qa": "杂务・除错"
+    },
+    "members": {
+      "director": "樱井美代",
+      "scenario": "樱井美代",
+      "programming": "Google Antigravity",
+      "models": "BlueArchiveModels",
+      "qa": "ArimaniZeon"
+    }
+  },
+  "changelog": {
+    "v1_0_0": "新增美代 9 项能力升级系统与通关点数结算；取消标靶并新增 AI 敌人砂狼白子（Shiroko.glb）；强制手机横屏并避开前置摄像头；重构左下掩体蓝键/移动球与右下换弹绿键/长按瞄准点按射击圆键；加入 PWA 添加至桌面与粉色光环维特利 APP 图标；在关于界面加入版本号与更新记录。",
+    "v0_3_0": "锁定纯 Unlit 无光照着色并移除 Toon Shader；实现完整 Miyo.glb 动作状态机、圆球摇杆、直觉红心射击与音效设置。",
+    "v0_2_0": "打造日式商店街 3D 战术掩体地图与本地存档续玩机制。",
+    "v0_1_0": "建立 Vite + Three.js + Capacitor 项目架构、五语系外部 JSON 本地化与 GLB 模型加载系统。"
+  },
+  "characters": {
+    "miyo": "樱井美代",
+    "shiroko": "砂狼白子"
+  },
+  "modal": {
+    "aboutTitle": "关于游戏"
+  }
+}

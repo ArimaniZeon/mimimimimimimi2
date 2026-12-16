@@ -1,0 +1,41 @@
+export interface VersionRecord {
+  version: string;
+  date: string;
+  type: 'major' | 'minor' | 'patch';
+  summaryKey: string;
+}
+
+/**
+ * Current game version following Ver.X-Y-Z format:
+ *   X = Major release
+ *   Y = Minor feature update
+ *   Z = Patch / bugfix
+ */
+export const GAME_VERSION = 'Ver.1-0-0';
+
+export const VERSION_HISTORY: readonly VersionRecord[] = [
+  {
+    version: 'Ver.1-0-0',
+    date: '2026-12-16',
+    type: 'major',
+    summaryKey: 'ui:changelog.v1_0_0',
+  },
+  {
+    version: 'Ver.0-3-0',
+    date: '2026-12-15',
+    type: 'minor',
+    summaryKey: 'ui:changelog.v0_3_0',
+  },
+  {
+    version: 'Ver.0-2-0',
+    date: '2026-12-15',
+    type: 'minor',
+    summaryKey: 'ui:changelog.v0_2_0',
+  },
+  {
+    version: 'Ver.0-1-0',
+    date: '2026-12-15',
+    type: 'minor',
+    summaryKey: 'ui:changelog.v0_1_0',
+  },
+] as const;

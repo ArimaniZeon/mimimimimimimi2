@@ -1,0 +1,38 @@
+{
+  "status": {
+    "loading": "Loading assets...",
+    "reloading": "Reloading...",
+    "reloaded": "Magazine reloaded ({{ammo}} / {{maxAmmo}}).",
+    "outOfAmmo": "Out of ammo! Press Reload.",
+    "targetHit": "Hit! -{{points}}",
+    "languageChanged": "Language switched to {{language}}.",
+    "newGameStarted": "New game started.",
+    "gameResumed": "Save data loaded (Score: {{score}}).",
+    "saveCleared": "Save data deleted."
+  },
+  "combat": {
+    "normalHit": "HIT -{{damage}}",
+    "critHit": "CRIT! -{{damage}}",
+    "guardHit": "GUARD -{{damage}}",
+    "enemyDodged": "ENEMY DODGED!",
+    "coverBlocked": "BLOCKED BY COVER",
+    "outOfRange": "OUT OF RANGE ({{distance}} / {{maxRange}})",
+    "playerDodged": "DODGED!",
+    "coverShielded": "COVER SHIELD!",
+    "playerDamaged": "-{{damage}} HP",
+    "playerCritDamaged": "CRIT TAKEN -{{damage}} HP",
+    "playerGuarded": "GUARDED! -{{damage}} HP"
+  },
+  "model": {
+    "loading": "Loading 3D model: {{name}}...",
+    "loaded": "Loaded 3D model: {{name}}",
+    "fallback": "Model file \"{{path}}\" not found. Showing placeholder rig — drop your .glb file into public/assets/models/characters/.",
+    "usingPlaceholder": "Currently using the built-in placeholder rig. Add fan-shared .glb models via public/assets/models/manifest.json.",
+    "activeModel": "Active 3D models: {{name}} ({{path}})"
+  },
+  "legal": {
+    "fanWorkNotice": "This is a non-commercial open-source fan project. All original character IPs belong to their respective copyright holders (e.g., NEXON Games / Yostar).",
+    "licenseSummary": "Dual-licensed: Source code under MIT License; original story, UI text, and creative assets under Creative Commons CC BY-NC-SA 4.0.",
+    "modelSourceLabel": "Community .glb model reference:"
+  }
+}

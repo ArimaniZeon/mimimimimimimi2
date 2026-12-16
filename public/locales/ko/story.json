@@ -1,0 +1,27 @@
+{
+  "chapters": {
+    "prologue": {
+      "title": "프롤로그: 사격장 영점 조절",
+      "lines": [
+        {
+          "id": "p01",
+          "speaker": "오퍼레이터",
+          "expression": "neutral",
+          "text": "3D 택티컬 사격장에 오신 것을 환영합니다. 세로 및 가로 화면 모드가 모두 활성화되었습니다."
+        },
+        {
+          "id": "p02",
+          "speaker": "오퍼레이터",
+          "expression": "smile",
+          "text": "화면을 드래그해 조준하고, 방향 패드나 WASD로 이동하며, 사격 버튼 또는 스페이스바로 발사하세요."
+        },
+        {
+          "id": "p03",
+          "speaker": "오퍼레이터",
+          "expression": "determined",
+          "text": "모든 UI, 시스템 메시지, 스토리 대사는 public/locales/ 외부 JSON 파일에서 불러오므로 손쉽게 편집하거나 새 언어를 추가할 수 있습니다."
+        }
+      ]
+    }
+  }
+}

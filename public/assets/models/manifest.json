@@ -1,0 +1,23 @@
+{
+  "defaultCharacterId": "miyo",
+  "characters": [
+    {
+      "id": "miyo",
+      "nameKey": "ui:characters.miyo",
+      "modelPath": "./assets/models/characters/Miyo.glb",
+      "targetHeight": 1.55,
+      "rotationY": 3.14159265,
+      "sourceUrl": "https://github.com/lihaohong6/BlueArchiveModels",
+      "credits": "BlueArchiveModels (https://github.com/lihaohong6/BlueArchiveModels)"
+    },
+    {
+      "id": "shiroko",
+      "nameKey": "ui:characters.shiroko",
+      "modelPath": "./assets/models/characters/Shiroko.glb",
+      "targetHeight": 1.56,
+      "rotationY": 3.14159265,
+      "sourceUrl": "https://github.com/lihaohong6/BlueArchiveModels",
+      "credits": "BlueArchiveModels (https://github.com/lihaohong6/BlueArchiveModels)"
+    }
+  ]
+}

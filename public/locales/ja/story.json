@@ -1,0 +1,27 @@
+{
+  "chapters": {
+    "prologue": {
+      "title": "プロローグ：射撃場キャリブレーション",
+      "lines": [
+        {
+          "id": "p01",
+          "speaker": "オペレーター",
+          "expression": "neutral",
+          "text": "3D タクティカル射撃場へようこそ。縦画面・横画面の両モードに対応しています。"
+        },
+        {
+          "id": "p02",
+          "speaker": "オペレーター",
+          "expression": "smile",
+          "text": "画面をドラッグして照準を合わせ、方向パッドまたは WASD で移動、「射撃」またはスペースキーで発砲します。"
+        },
+        {
+          "id": "p03",
+          "speaker": "オペレーター",
+          "expression": "determined",
+          "text": "UI・システムメッセージ・ストーリー台詞はすべて public/locales/ 配下の外部 JSON ファイルで管理されており、編集や新言語の追加が容易です。"
+        }
+      ]
+    }
+  }
+}

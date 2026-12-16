@@ -1,0 +1,16 @@
+# Dual License Notice (MIT + CC BY-NC-SA 4.0)
+
+This project is a **non-commercial open-source fan work (同人二創專案)** released under a **dual license**:
+
+## 1. Source Code — MIT License
+All original source code in this repository (including `src/`, `scripts/`, build configurations, and Capacitor integration) is licensed under the **MIT License**.
+See [`LICENSE-CODE`](./LICENSE-CODE) for the full text.
+
+## 2. Creative Content, Text & Original Assets — CC BY-NC-SA 4.0
+All original creative assets created for this project — including story dialogues, UI/system localization files (`public/locales/**`), documentation, original 3D assets, textures, and audio — are licensed under the **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)** license.
+See [`LICENSE-CONTENT`](./LICENSE-CONTENT) for details and <https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode>.
+
+## 3. Third-Party Assets & Fan-Work IP Disclaimer
+- This project is **not affiliated with, endorsed by, or sponsored by NEXON Games, Yostar, or any original IP holders**.
+- Community-shared `.glb` character models referenced via <https://bluearchive.wiki/wiki/Models> remain subject to their respective original IP holders' fan content guidelines and the licenses/terms of their community authors.
+- Third-party `.glb` character files are excluded from Git tracking by default in `.gitignore`; please follow [`CREDITS.md`](./CREDITS.md) for proper attribution when using or distributing any fan assets.

@@ -1,0 +1,38 @@
+{
+  "status": {
+    "loading": "正在載入資源...",
+    "reloading": "正在裝填彈藥...",
+    "reloaded": "彈匣裝填完成（{{ammo}} / {{maxAmmo}}）。",
+    "outOfAmmo": "彈藥耗盡！請點擊換彈。",
+    "targetHit": "命中！-{{points}}",
+    "languageChanged": "已切換語言為：{{language}}。",
+    "newGameStarted": "已開始新遊戲。",
+    "gameResumed": "已載入存檔（分數：{{score}}）。",
+    "saveCleared": "已清除存檔。"
+  },
+  "combat": {
+    "normalHit": "命中 -{{damage}}",
+    "critHit": "暴擊！-{{damage}}",
+    "guardHit": "防禦減半 -{{damage}}",
+    "enemyDodged": "敵人閃避！",
+    "coverBlocked": "掩體阻擋",
+    "outOfRange": "超出射程（{{distance}} / {{maxRange}}）",
+    "playerDodged": "閃避成功！",
+    "coverShielded": "掩體防護！",
+    "playerDamaged": "受擊 -{{damage}} HP",
+    "playerCritDamaged": "遭到暴擊 -{{damage}} HP",
+    "playerGuarded": "防禦減半！-{{damage}} HP"
+  },
+  "model": {
+    "loading": "正在載入 3D 模型：{{name}}...",
+    "loaded": "已載入 3D 模型：{{name}}",
+    "fallback": "找不到模型檔案「{{path}}」，目前改用內建預留模型——請將 .glb 檔案放入 public/assets/models/characters/。",
+    "usingPlaceholder": "目前使用內建預設模型。可透過 public/assets/models/manifest.json 載入同人分享的 .glb 角色模型。",
+    "activeModel": "目前啟用的 3D 模型：{{name}}（{{path}}）"
+  },
+  "legal": {
+    "fanWorkNotice": "本專案為非商業性開源同人二創作品。所有原作角色與智慧財產權皆歸屬於原權利人（如 NEXON Games / Yostar）。",
+    "licenseSummary": "本專案採雙重授權：程式碼採 MIT 授權；原創劇情、介面文字與素材採創用 CC BY-NC-SA 4.0（姓名標示-非商業性-相同方式分享）協議。",
+    "modelSourceLabel": "同人 .glb 模型參考來源："
+  }
+}

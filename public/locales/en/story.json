@@ -1,0 +1,27 @@
+{
+  "chapters": {
+    "prologue": {
+      "title": "Prologue: Firing Range Calibration",
+      "lines": [
+        {
+          "id": "p01",
+          "speaker": "Operator",
+          "expression": "neutral",
+          "text": "Welcome to the 3D Tactical Firing Range. Both portrait and landscape modes are online."
+        },
+        {
+          "id": "p02",
+          "speaker": "Operator",
+          "expression": "smile",
+          "text": "Drag the viewport to aim, use the directional pad or WASD to move, and press FIRE or Space to engage targets."
+        },
+        {
+          "id": "p03",
+          "speaker": "Operator",
+          "expression": "determined",
+          "text": "All UI, system messages, and story dialogues are loaded from external JSON files under public/locales/ — ready for easy editing and new languages."
+        }
+      ]
+    }
+  }
+}

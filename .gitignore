@@ -1,0 +1,39 @@
+# Dependencies & Build Output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+
+# Environment & Editor
+.env
+.env.local
+.env.*.local
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Android / Capacitor local build artifacts & secrets
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+*.keystore
+*.jks
+*.apk
+*.aab
+
+# Third-party community .glb models (kept local by default to avoid
+# redistributing third-party / game-ripped binaries without explicit rights).
+# See public/assets/models/README.md for setup instructions.
+public/assets/models/characters/*.glb
+public/assets/models/characters/*.gltf
+public/assets/models/characters/*.bin
+public/assets/models/weapons/*.glb
+public/assets/models/stages/*.glb
+BlueArchiveModels/*.glb
+BlueArchiveModels/*.gltf
+BlueArchiveModels/*.bin

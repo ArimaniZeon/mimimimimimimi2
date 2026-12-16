@@ -1,0 +1,27 @@
+{
+  "chapters": {
+    "prologue": {
+      "title": "序章：射擊場校準測試",
+      "lines": [
+        {
+          "id": "p01",
+          "speaker": "通訊官",
+          "expression": "neutral",
+          "text": "歡迎來到 3D 戰術射擊場。系統已同時支援橫屏與豎屏自動切換。"
+        },
+        {
+          "id": "p02",
+          "speaker": "通訊官",
+          "expression": "smile",
+          "text": "滑動畫面可調整準星瞄準，使用方向鍵或 WASD 移動角色，點擊「射擊」或空白鍵即可開火。"
+        },
+        {
+          "id": "p03",
+          "speaker": "通訊官",
+          "expression": "determined",
+          "text": "所有介面、系統提示與劇情對白皆存放在 public/locales/ 外部獨立文字檔中，方便隨時修改或擴充新語言。"
+        }
+      ]
+    }
+  }
+}

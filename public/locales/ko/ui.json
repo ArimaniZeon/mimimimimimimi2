@@ -1,0 +1,142 @@
+{
+  "game": {
+    "title": "미미미미미미미ㄲ II",
+    "subtitle": "3D 캐릭터 택티컬 슈터"
+  },
+  "rotate": {
+    "title": "기기를 가로로 돌려주세요",
+    "desc": "이 게임은 가로 화면 전용입니다. 스마트폰을 가로로 회전하여 플레이하세요."
+  },
+  "titleMenu": {
+    "start": "게임 시작",
+    "continue": "이어하기",
+    "upgrade": "캐릭터 강화",
+    "settings": "게임 설정",
+    "about": "게임 정보"
+  },
+  "hud": {
+    "hp": "HP",
+    "score": "점수",
+    "ammo": "탄약",
+    "stageTargets": "적",
+    "portrait": "세로 화면",
+    "landscape": "가로 화면",
+    "targetsHit": "명중 횟수: {{count}}",
+    "coverPrompt": "C 키 또는 파란 엄폐 버튼으로 엄폐물 뒤에 숨기",
+    "controlsHint": "WASD 이동 · 마우스 조준 · 좌클릭 / 스페이스 사격 · C 엄폐 · R 재장전"
+  },
+  "buttons": {
+    "fire": "사격",
+    "reload": "재장전",
+    "cover": "엄폐",
+    "standUp": "일어서기",
+    "upgrade": "강화",
+    "story": "스토리",
+    "settings": "설정",
+    "title": "타이틀",
+    "retry": "다시 플레이",
+    "info": "정보",
+    "next": "다음",
+    "skip": "건너뛰기",
+    "close": "닫기"
+  },
+  "result": {
+    "victoryTitle": "대승리!",
+    "mediocreTitle": "스테이지 클리어",
+    "defeatTitle": "패배",
+    "scoreLabel": "최종 점수",
+    "hitsLabel": "처치한 적",
+    "hpLabel": "남은 HP",
+    "spEarnedLabel": "획득 스킬 포인트",
+    "spTotalLabel": "보유 스킬 포인트"
+  },
+  "upgrade": {
+    "title": "캐릭터 강화 — 사쿠라이 미요",
+    "availableSp": "보유 포인트",
+    "maxBadge": "MAX",
+    "unitDistance": "u",
+    "stats": {
+      "hp": {
+        "name": "HP (체력)",
+        "desc": "최대 체력 증가 (1pt당 +50, 최대 500)"
+      },
+      "attack": {
+        "name": "공격력",
+        "desc": "이탈리아 베테를리 소총 탄환 위력 (1pt당 +10, 최대 100)"
+      },
+      "critRate": {
+        "name": "치명타 확률",
+        "desc": "명중 시 치명타 발동 확률 (1pt당 +5%, 최대 100%)"
+      },
+      "critDamage": {
+        "name": "치명타 피해",
+        "desc": "치명타 발동 시 피해 배율 (1pt당 +10%, 최대 500%)"
+      },
+      "speed": {
+        "name": "속도",
+        "desc": "이동·사격·재장전 등 모든 동작 가속 (1pt당 +0.2배, 최대 3.0배)"
+      },
+      "evasion": {
+        "name": "회피율",
+        "desc": "피격 시 확률로 피해 완전 무효화 (1pt당 +5%, 최대 50%)"
+      },
+      "defense": {
+        "name": "방어도",
+        "desc": "피격 시 확률로 받는 피해 절반 감소 (1pt당 +5%, 최대 50%)"
+      },
+      "maxAmmo": {
+        "name": "최대 장탄수",
+        "desc": "베테를리 소총 최대 탄창 용량 (1pt당 +1, 최대 9발)"
+      },
+      "maxRange": {
+        "name": "최대 사거리",
+        "desc": "탄환의 최대 유효 사거리 (1pt당 +5u, 최대 70u)"
+      }
+    }
+  },
+  "settings": {
+    "title": "게임 설정",
+    "language": "표시 언어",
+    "volume": "음량",
+    "mute": "음소거",
+    "muteOn": "음소거됨",
+    "muteOff": "소리 켜짐",
+    "clearSave": "저장 데이터 삭제"
+  },
+  "about": {
+    "title": "게임 정보",
+    "creditsHeading": "제작진",
+    "linksHeading": "GitHub 링크",
+    "changelogHeading": "업데이트 기록",
+    "versionLabel": "버전",
+    "githubAuthor": "개발자 GitHub (ArimaniZeon)",
+    "githubModels": "캐릭터 모델 (BlueArchiveModels)",
+    "roles": {
+      "director": "기획・디렉터",
+      "scenario": "시나리오・대사",
+      "programming": "프로그래밍・시스템",
+      "models": "캐릭터 모델",
+      "qa": "잡무・디버그"
+    },
+    "members": {
+      "director": "사쿠라이 미요",
+      "scenario": "사쿠라이 미요",
+      "programming": "Google Antigravity",
+      "models": "BlueArchiveModels",
+      "qa": "ArimaniZeon"
+    }
+  },
+  "changelog": {
+    "v1_0_0": "미요 9종 능력치 업그레이드 시스템 및 스테이지 SP 보상 추가. 표적을 제거하고 AI 적 스나오오카미 시로코(Shiroko.glb) 구현. 모바일 가로 고정 및 전면 카메라 회피 여백, 파란 엄폐/초록 재장전/길게 눌러 조준·탭 사격 UI, PWA 홈 화면 아이콘, 버전 표기 및 업데이트 기록 추가.",
+    "v0_3_0": "순수 Unlit 렌더링 고정 및 Toon Shader 제거. Miyo.glb 전체 모션 상태 머신, 원형 조이스틱, 중앙 조준점 직결 사격, 사운드 설정 구현.",
+    "v0_2_0": "엄폐물이 배치된 일본 상점가 3D 맵 및 로컬 저장 데이터 이어하기 기능 구축.",
+    "v0_1_0": "Vite + Three.js + Capacitor 프로젝트 기반, 5개 언어 외부 JSON 로컬라이제이션, GLB 모델 로더 구축."
+  },
+  "characters": {
+    "miyo": "사쿠라이 미요",
+    "shiroko": "스나오오카미 시로코"
+  },
+  "modal": {
+    "aboutTitle": "게임 정보"
+  }
+}

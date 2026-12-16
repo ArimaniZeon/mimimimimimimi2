@@ -1,0 +1,38 @@
+{
+  "status": {
+    "loading": "アセットを読み込み中...",
+    "reloading": "リロード中...",
+    "reloaded": "リロード完了（{{ammo}} / {{maxAmmo}}）。",
+    "outOfAmmo": "弾薬切れです！リロードしてください。",
+    "targetHit": "命中！-{{points}}",
+    "languageChanged": "言語を {{language}} に切り替えました。",
+    "newGameStarted": "新しいゲームを開始しました。",
+    "gameResumed": "セーブデータを読み込みました（スコア: {{score}}）。",
+    "saveCleared": "セーブデータを削除しました。"
+  },
+  "combat": {
+    "normalHit": "命中 -{{damage}}",
+    "critHit": "会心！-{{damage}}",
+    "guardHit": "防御半減 -{{damage}}",
+    "enemyDodged": "敵が回避！",
+    "coverBlocked": "遮蔽物に防御された",
+    "outOfRange": "射程外（{{distance}} / {{maxRange}}）",
+    "playerDodged": "回避成功！",
+    "coverShielded": "遮蔽ガード！",
+    "playerDamaged": "被弾 -{{damage}} HP",
+    "playerCritDamaged": "会心被弾 -{{damage}} HP",
+    "playerGuarded": "防御半減！-{{damage}} HP"
+  },
+  "model": {
+    "loading": "3D モデルを読み込み中: {{name}}...",
+    "loaded": "3D モデルを読み込みました: {{name}}",
+    "fallback": "モデルファイル「{{path}}」が見つかりません。プレースホルダーを表示中 — .glb ファイルを public/assets/models/characters/ に配置してください。",
+    "usingPlaceholder": "現在、標準プレースホルダーモデルを使用しています。public/assets/models/manifest.json から有志配布の .glb モデルを追加できます。",
+    "activeModel": "使用中の 3D モデル: {{name}}（{{path}}）"
+  },
+  "legal": {
+    "fanWorkNotice": "本プロジェクトは非営利のオープンソース二次創作（同人）作品です。原作キャラクターおよび知的財産権は各権利者（NEXON Games / Yostar 等）に帰属します。",
+    "licenseSummary": "デュアルライセンス採用：ソースコードは MIT ライセンス、オリジナルストーリー・UI テキスト・素材はクリエイティブ・コモンズ CC BY-NC-SA 4.0 に従います。",
+    "modelSourceLabel": "有志配布 .glb モデル参照先:"
+  }
+}

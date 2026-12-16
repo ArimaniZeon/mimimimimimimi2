@@ -1,0 +1,31 @@
+{
+  "name": "Mimimimimimimi! II",
+  "short_name": "Mimimimi! II",
+  "description": "3D Tactical Character Shooter featuring Sakurai Miyo vs Sunaookami Shiroko.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0e1729",
+  "theme_color": "#f9a3c1",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
