@@ -13,6 +13,19 @@ export type MiyoUpgradeLevels = Record<UpgradeStatKey, number>;
 
 export type EnemyArchetypeId = 'trinity_mob' | 'shiroko';
 
+/**
+ * Extensible enemy strength tier definition.
+ * Weak enemies yield low EXP; elite/boss enemies yield significantly higher EXP.
+ */
+export type EnemyTier = 'weak' | 'elite' | 'boss';
+
+export interface EnemyProfile {
+  id: EnemyArchetypeId;
+  tier: EnemyTier;
+  xpReward: number;
+  stats: CombatantStats;
+}
+
 export interface CombatantStats {
   maxHp: number;
   attack: number;
@@ -78,10 +91,38 @@ export const SHIROKO_ENEMY_STATS: CombatantStats = {
   maxRange: 20,
 };
 
+export const ENEMY_PROFILES_BY_ID: Record<EnemyArchetypeId, EnemyProfile> = {
+  trinity_mob: {
+    id: 'trinity_mob',
+    tier: 'weak',
+    xpReward: 20,
+    stats: TRINITY_MOB_ENEMY_STATS,
+  },
+  shiroko: {
+    id: 'shiroko',
+    tier: 'boss',
+    xpReward: 120,
+    stats: SHIROKO_ENEMY_STATS,
+  },
+};
+
 export const ENEMY_STATS_BY_ID: Record<EnemyArchetypeId, CombatantStats> = {
   trinity_mob: TRINITY_MOB_ENEMY_STATS,
   shiroko: SHIROKO_ENEMY_STATS,
 };
+
+/** Skill points awarded every time Miyo levels up */
+export const LEVEL_UP_SKILL_POINTS = 5;
+
+/**
+ * EXP required to advance from `level` to `level + 1`.
+ * Brisk Survivor curve so early weak kills quickly trigger the first level-up,
+ * while stronger bosses grant huge EXP surges.
+ */
+export function getXpRequiredForLevel(level: number): number {
+  const lv = Math.max(1, Math.floor(level));
+  return Math.round(40 + (lv - 1) * 30 + Math.pow(lv - 1, 1.35) * 10);
+}
 
 export function createDefaultUpgradeLevels(): MiyoUpgradeLevels {
   return {
@@ -174,10 +215,4 @@ export function resolveHitDamage(attacker: CombatantStats, defender: CombatantSt
     guarded,
     damage: Math.max(1, Math.round(damage)),
   };
-}
-
-export function getSkillPointsForRank(rank: 'victory' | 'mediocre' | 'defeat'): number {
-  if (rank === 'victory') return 2;
-  if (rank === 'mediocre') return 1;
-  return 0;
 }

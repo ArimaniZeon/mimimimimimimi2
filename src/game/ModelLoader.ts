@@ -134,13 +134,16 @@ export class ModelLoader {
    * Synchronously spawns an independent animated clone of an already-loaded character ID
    * using SkeletonUtils.clone so multiple enemies animate independently!
    */
-  spawnCharacterInstance(characterId: string): LoadedCharacter | null {
+  spawnCharacterInstance(
+    characterId: string,
+    options?: { castShadow?: boolean },
+  ): LoadedCharacter | null {
     const cached = this.templateCache.get(characterId);
     if (!cached) return null;
-    return this.instantiateFromTemplate(cached);
+    return this.instantiateFromTemplate(cached, options?.castShadow ?? true);
   }
 
-  private instantiateFromTemplate(tpl: CachedTemplate): LoadedCharacter {
+  private instantiateFromTemplate(tpl: CachedTemplate, castShadow = true): LoadedCharacter {
     const container = new THREE.Group();
     container.name = `character:${tpl.config.id}`;
 
@@ -156,7 +159,7 @@ export class ModelLoader {
       }
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
-        mesh.castShadow = true;
+        mesh.castShadow = castShadow;
         mesh.receiveShadow = false;
         mesh.frustumCulled = false;
       }

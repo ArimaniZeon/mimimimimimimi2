@@ -7,14 +7,20 @@
     "targetHit": "命中！-{{points}}",
     "languageChanged": "言語を {{language}} に切り替えました。",
     "newGameStarted": "新しいゲームを開始しました。",
-    "gameResumed": "セーブデータを読み込みました（スコア: {{score}}）。",
+    "gameResumed": "中断データから再開しました（Lv. {{level}}）。",
     "saveCleared": "セーブデータを削除しました。",
     "stageAutoSaved": "ステージクリア！自動セーブしました。",
-    "upgradeSaved": "強化内容を保存しました！"
+    "upgradeSaved": "強化内容を保存しました！",
+    "levelUp": "レベルアップ！Lv. {{level}} に到達（+{{sp}} SP獲得）"
   },
   "wave": {
     "stage1Wave2": "ウェーブ 2 / 3 — トリモブ2名が遠い通りの奥から順次駆け付けています！",
-    "stage1Wave3": "ウェーブ 3 / 3 — 通りの両端からトリモブ3名が同時出現！"
+    "stage1Wave3": "ウェーブ 3 / 3 — 通りの両端からトリモブ3名が同時出現！",
+    "survivorWave1": "十字商店街 — Wave {{wave}} / {{total}}：トリモブ巡回部隊が接近中！",
+    "survivorWave2": "Wave {{wave}} / {{total}} — 東西の大通りから敵部隊が挟撃！",
+    "survivorWaveBoss1": "Wave {{wave}} / {{total}} — 警告！強敵「砂狼シロコ」が商店街に出現！",
+    "survivorWave4": "Wave {{wave}} / {{total}} — 四方から大部隊が迫っています！",
+    "survivorWaveFinal": "最終ウェーブ {{wave}} / {{total}} — シロコ2体＆大部隊の総攻撃！生き残れ！"
   },
   "combat": {
     "normalHit": "命中 -{{damage}}",

@@ -548,36 +548,73 @@ html.needs-landscape .rotate-overlay {
   background: linear-gradient(90deg, #ff3e55 0%, #ff8570 100%);
 }
 
-/* Top-Right Floating Score Pill */
-.hud-score-floating {
+/* Top-Right Floating Level & EXP Progress Bar */
+.hud-level-card {
   position: fixed;
   top: calc(10px + var(--safe-top));
   right: var(--cutout-right);
   z-index: 20;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 7px 14px;
+  width: min(210px, 34vw);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 11px;
   border-radius: 13px;
-  background: rgba(20, 32, 54, 0.8);
+  background: rgba(20, 32, 54, 0.82);
   border: 1.5px solid var(--border-milktea);
   backdrop-filter: blur(6px);
   pointer-events: none;
 }
 
-.hud-score-floating .stat-label {
-  font-size: 11px;
-  letter-spacing: 0.06em;
+.level-hud-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
 }
 
-.hud-score-floating .stat-value {
-  font-size: 17px;
+.level-hud-badge {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 12px;
   font-weight: 800;
+  color: #ffe27a;
+  letter-spacing: 0.04em;
+}
+
+.level-hud-badge strong {
+  font-size: 16px;
+  color: #fff3b8;
+  font-variant-numeric: tabular-nums;
+}
+
+.level-hud-xp-text {
+  font-size: 11px;
+  font-weight: 700;
   color: var(--milktea-light);
+  font-variant-numeric: tabular-nums;
+}
+
+.level-xp-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.level-xp-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #52e5a8 0%, #ffe27a 100%);
+  box-shadow: 0 0 10px rgba(255, 226, 122, 0.55);
+  transition: width 0.22s ease;
 }
 
 /* =========================================
-   Pause Overlay (50% Opacity Gray Mask + 3 Centered Neon Green Buttons)
+   Pause Overlay (50% Opacity Gray Mask + 4 Centered Neon Green Buttons)
    ========================================= */
 .pause-overlay {
   position: fixed;
@@ -588,9 +625,9 @@ html.needs-landscape .rotate-overlay {
   justify-content: center;
   background: rgba(128, 128, 128, 0.5);
   padding:
-    calc(16px + var(--safe-top))
+    calc(14px + var(--safe-top))
     calc(16px + var(--cutout-right))
-    calc(16px + var(--safe-bottom))
+    calc(14px + var(--safe-bottom))
     calc(16px + var(--cutout-left));
 }
 
@@ -598,19 +635,19 @@ html.needs-landscape .rotate-overlay {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 11px;
   width: min(280px, 76vw);
 }
 
 .pause-neon-btn {
   appearance: none;
   width: 100%;
-  padding: 13px 22px;
+  padding: 11px 20px;
   border-radius: 14px;
   border: 2px solid #dcffe4;
   background: linear-gradient(135deg, #6bff95 0%, #39ff7e 55%, #1be066 100%);
   color: #092613;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 900;
   letter-spacing: 0.08em;
   cursor: pointer;
@@ -619,6 +656,51 @@ html.needs-landscape .rotate-overlay {
     0 8px 20px rgba(0, 0, 0, 0.36),
     inset 0 2px 6px rgba(255, 255, 255, 0.55);
   transition: transform 0.12s ease, box-shadow 0.14s ease, filter 0.14s ease;
+}
+
+@media (max-height: 410px) {
+  .pause-menu {
+    gap: 8px;
+  }
+  .pause-neon-btn {
+    padding: 8px 16px;
+    font-size: 13.5px;
+  }
+}
+
+/* Read-only Stats View Modal (z-index above Pause Overlay) */
+.stats-view-overlay {
+  z-index: 52;
+}
+
+.stats-view-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.stats-level-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 226, 122, 0.18);
+  border: 1px solid rgba(255, 226, 122, 0.7);
+  color: #fff0a8;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.stats-view-hint {
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(130, 222, 192, 0.12);
+  border: 1px solid rgba(130, 222, 192, 0.35);
+  color: var(--mint-bright);
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .pause-neon-btn:hover {

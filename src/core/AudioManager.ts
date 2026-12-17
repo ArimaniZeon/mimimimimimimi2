@@ -42,6 +42,13 @@ export class AudioManager {
     this.playTone(150, 62, 0.16, 'sawtooth', 0.28);
   }
 
+  playLevelUp(): void {
+    this.playTone(587.33, 880, 0.14, 'triangle', 0.28);
+    window.setTimeout(() => {
+      this.playTone(880, 1174.66, 0.22, 'triangle', 0.3);
+    }, 110);
+  }
+
   private playTone(
     startFreq: number,
     endFreq: number,

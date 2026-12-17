@@ -116,20 +116,31 @@
         </div>
       </button>
 
-      <!-- Top-Right Score Display (Enemy Name & HP Bar Removed) -->
-      <div id="hud-score-box" class="hud-score-floating hidden">
-        <span class="stat-label" data-i18n="ui:hud.score">SCORE</span>
-        <span id="stat-score" class="stat-value">0</span>
+      <!-- Top-Right Level & EXP Progress Bar (Score Removed) -->
+      <div id="hud-level-box" class="hud-level-card hidden" aria-label="Level and Experience">
+        <div class="level-hud-header">
+          <span class="level-hud-badge">
+            <span data-i18n="ui:hud.level">LV.</span>
+            <strong id="stat-level">1</strong>
+          </span>
+          <span id="stat-xp-text" class="level-hud-xp-text">0 / 40</span>
+        </div>
+        <div class="level-xp-track">
+          <div id="hud-xp-fill" class="level-xp-fill" style="width: 0%"></div>
+        </div>
       </div>
 
-      <!-- Pause Overlay (50% Gray Mask + 3 Centered Fluorescent Green Buttons) -->
+      <!-- Pause Overlay (50% Gray Mask + 4 Centered Fluorescent Green Buttons) -->
       <section id="pause-overlay" class="pause-overlay hidden" role="dialog" aria-modal="true" aria-label="Game Paused">
         <div class="pause-menu">
           <button id="btn-pause-resume" class="pause-neon-btn" type="button" data-i18n="ui:pause.resume">
             Resume Game
           </button>
+          <button id="btn-pause-stats" class="pause-neon-btn" type="button" data-i18n="ui:pause.viewStats">
+            View Stats
+          </button>
           <button id="btn-pause-restart" class="pause-neon-btn" type="button" data-i18n="ui:pause.restart">
-            Restart Stage
+            Restart Run
           </button>
           <button id="btn-pause-title" class="pause-neon-btn" type="button" data-i18n="ui:pause.returnTitle">
             Return to Title
@@ -198,71 +209,75 @@
         </div>
       </div>
 
-      <!-- Stage Result Overlay (Victory_End / Vital_Panic / Vital_Dying_ing) -->
+      <!-- Survivor Run Result Overlay (Victory_End / Vital_Panic / Vital_Dying_ing — No Upgrade Button) -->
       <section id="result-overlay" class="overlay result-overlay hidden" role="dialog" aria-modal="true">
         <div class="result-card">
           <h2 id="result-title" class="result-title">GREAT VICTORY!</h2>
           <div class="result-metrics">
             <div class="result-row">
-              <span data-i18n="ui:result.scoreLabel">Final Score</span>
-              <strong id="result-score">0</strong>
+              <span data-i18n="ui:result.levelLabel">Final Level</span>
+              <strong id="result-level">Lv. 1</strong>
+            </div>
+            <div class="result-row">
+              <span data-i18n="ui:result.killsLabel">Enemies Defeated</span>
+              <strong id="result-kills">0</strong>
+            </div>
+            <div class="result-row">
+              <span data-i18n="ui:result.timeLabel">Survival Time</span>
+              <strong id="result-time">00:00</strong>
             </div>
             <div class="result-row">
               <span data-i18n="ui:result.hpLabel">Remaining HP</span>
               <strong id="result-hp">100 / 100</strong>
-            </div>
-            <div class="result-row result-row-sp">
-              <span data-i18n="ui:result.spEarnedLabel">Skill Points Earned</span>
-              <strong id="result-sp-earned">+0 SP</strong>
-            </div>
-            <div class="result-row">
-              <span data-i18n="ui:result.spTotalLabel">Available Skill Points</span>
-              <strong id="result-sp-total">0 SP</strong>
             </div>
           </div>
           <div class="result-actions">
             <button id="btn-result-title" class="hud-btn" type="button" data-i18n="ui:buttons.title">
               Title
             </button>
-            <button id="btn-result-upgrade" class="hud-btn btn-upgrade-accent" type="button" data-i18n="ui:buttons.upgrade">
-              Upgrade
-            </button>
             <button id="btn-result-retry" class="hud-btn primary" type="button" data-i18n="ui:buttons.retry">
               Play Again
             </button>
-            <button id="btn-result-stages" class="hud-btn primary hidden" type="button" data-i18n="ui:buttons.nextStage">
-              Stage Select
-            </button>
           </div>
         </div>
       </section>
 
-      <!-- Stage Select Overlay (Newest at TOP -> Oldest at BOTTOM; Branch & Secret Ready) -->
-      <section id="stage-select-overlay" class="overlay modal-center hidden" role="dialog" aria-modal="true">
-        <div class="modal-box modal-box-wide stage-select-box">
-          <div class="stage-select-header">
-            <h2 class="modal-title stage-select-title" data-i18n="ui:stageSelect.title">Stage Select</h2>
+      <!-- Pause Read-Only Character Stats View Modal (Browse Only; Upgrades Trigger on Level-Up) -->
+      <section id="stats-view-overlay" class="overlay modal-center stats-view-overlay hidden" role="dialog" aria-modal="true">
+        <div class="modal-box modal-box-wide upgrade-modal-box">
+          <div class="upgrade-header">
+            <div class="stats-view-title-group">
+              <h2 class="modal-title upgrade-title" data-i18n="ui:statsView.title">Character Stats</h2>
+              <span id="stats-view-level-pill" class="stats-level-chip">Lv. 1</span>
+            </div>
             <div class="upgrade-sp-pill">
               <span data-i18n="ui:upgrade.availableSp">Available Points</span>
-              <strong id="stage-select-sp">0</strong>
+              <strong id="stats-view-sp">0</strong>
             </div>
           </div>
 
-          <div id="stage-select-list" class="stage-list"></div>
+          <p class="stats-view-hint" data-i18n="ui:statsView.upgradeHint">
+            Browse only. Skill points can be allocated automatically when you level up.
+          </p>
+
+          <div id="stats-view-list" class="upgrade-grid stats-view-grid"></div>
 
           <div class="modal-actions">
-            <button id="btn-stage-select-title" class="hud-btn" type="button" data-i18n="ui:pause.returnTitle">
-              Return to Title
+            <button id="btn-stats-view-close" class="hud-btn primary" type="button" data-i18n="ui:buttons.close">
+              Close
             </button>
           </div>
         </div>
       </section>
 
-      <!-- Character Upgrade Modal (Draft Allocation + Confirm Save Dialog) -->
+      <!-- Level-Up Character Upgrade Modal (Auto-Pops on Level Up +5 SP; Draft Allocation + Confirm) -->
       <section id="upgrade-overlay" class="overlay modal-center hidden" role="dialog" aria-modal="true">
         <div class="modal-box modal-box-wide upgrade-modal-box">
           <div class="upgrade-header">
-            <h2 class="modal-title upgrade-title" data-i18n="ui:upgrade.title">Character Upgrade</h2>
+            <div class="stats-view-title-group">
+              <h2 class="modal-title upgrade-title" data-i18n="ui:upgrade.title">Character Upgrade</h2>
+              <span id="upgrade-level-pill" class="stats-level-chip">Lv. 2</span>
+            </div>
             <div class="upgrade-sp-pill">
               <span data-i18n="ui:upgrade.availableSp">Available Points</span>
               <strong id="upgrade-sp-count">0</strong>
@@ -273,7 +288,7 @@
 
           <div class="modal-actions">
             <button id="btn-upgrade-confirm" class="hud-btn primary" type="button" data-i18n="ui:upgrade.saveAndProceed">
-              Confirm &amp; Proceed
+              Confirm &amp; Resume
             </button>
           </div>
         </div>
@@ -473,7 +488,7 @@
           <!-- Game Version Footer at the Very Bottom of About Modal -->
           <footer class="about-version-footer">
             <span data-i18n="ui:about.versionLabel">Version</span>
-            <strong id="about-version-number">Ver.2-0-1</strong>
+            <strong id="about-version-number">Ver.2-1-0</strong>
           </footer>
         </div>
       </section>

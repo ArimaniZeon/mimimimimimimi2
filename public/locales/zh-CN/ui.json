@@ -23,7 +23,8 @@
     "landscape": "横屏模式",
     "targetsHit": "命中次数：{{count}}",
     "coverPrompt": "按 C 键或点击蓝色掩体键躲藏于掩体后方",
-    "controlsHint": "WASD 移动 · 拖拽旋转视角 · 射程内自动锁定射击 · R 手动换弹 · Esc 暂停"
+    "controlsHint": "WASD 移动 · 拖拽旋转视角 · 射程内自动锁定射击 · R 手动换弹 · Esc 暂停",
+    "level": "LV."
   },
   "buttons": {
     "fire": "射击",
@@ -46,7 +47,8 @@
   "pause": {
     "resume": "回到游戏",
     "restart": "重新开局",
-    "returnTitle": "返回标题"
+    "returnTitle": "返回标题",
+    "viewStats": "查看能力"
   },
   "result": {
     "victoryTitle": "大胜利！",
@@ -56,7 +58,10 @@
     "hitsLabel": "击败敌人",
     "hpLabel": "剩余 HP",
     "spEarnedLabel": "获得升级点数",
-    "spTotalLabel": "当前可用点数"
+    "spTotalLabel": "当前可用点数",
+    "levelLabel": "最终等级",
+    "killsLabel": "击倒敌人数",
+    "timeLabel": "存活时间"
   },
   "stageSelect": {
     "title": "关卡选择",
@@ -81,9 +86,9 @@
     "availableSp": "可用点数",
     "maxBadge": "已满级",
     "unitDistance": "单位",
-    "saveAndProceed": "确定保存并离开",
+    "saveAndProceed": "确定并继续战斗",
     "confirmTitle": "确认保存强化配点",
-    "confirmMessage": "是否确定保存当前的强化配点并离开进入关卡选择？（本次使用 {{spent}} 点，剩余 {{remaining}} 点将保留）",
+    "confirmMessage": "确定保存当前的能力强化并返回战斗吗？（本次消耗：{{spent}} SP · 剩余保留：{{remaining}} SP）",
     "stats": {
       "hp": {
         "name": "HP（生命值）",
@@ -156,6 +161,7 @@
     }
   },
   "changelog": {
+    "v2_1_0": "全新打造 500×500「十字商店街」可复用地图（中央交叉斑马线、笔直东南西北大道与可穿梭窄巷）；取消分数改用等级经验制（弱敌经验低、强敌经验高），升级自动弹出角色强化并赠送 5 点技能点，暂停新增「查看能力」纯浏览界面，并统合为单张地图一战到底的幸存者模式。",
     "v2_0_1": "修正移动闪避时增援波次无法触发自动射击的问题，无论正面或贴身皆会稳定自动开火；并将右下角视角圆圈改为 360° 持续旋转类比摇杆，推住不放即可连续转向。",
     "v2_0_0": "全面改版为 3D 类幸存者模式：取消掩体、蹲下躲藏与左侧掩体键，街道仅保留少数障碍物；敌人进入射程自动优先锁定最近目标并沿用完整动作序列自动开火；弹匣射空自动上弹并保留手动换弹；右侧圆圈改为纯控制视角。",
     "v1_2_1": "修复三一学生模型因 NP0024_Body 内嵌偏移道具导致碰撞箱偏移 0.56m 无法命中的 BUG（改以 Bip001 骨盆骨对齐中心），修正侧袭掩体免伤判定，并让第一关第二波敌人从距离玩家较远的街道尽头先后现身跑来。",
@@ -175,5 +181,12 @@
   },
   "modal": {
     "aboutTitle": "关于游戏"
+  },
+  "maps": {
+    "crossroadShoppingDistrict": "十字商店街"
+  },
+  "statsView": {
+    "title": "当前能力值 — 樱井美代",
+    "upgradeHint": "当前为浏览模式，升级时将自动弹出角色强化面板供分配技能点。"
   }
 }

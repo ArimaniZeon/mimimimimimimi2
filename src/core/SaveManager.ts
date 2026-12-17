@@ -3,31 +3,35 @@ import {
   sanitizeUpgradeLevels,
   type MiyoUpgradeLevels,
 } from './CombatStats';
-
-export type ClearedRank = 'victory' | 'mediocre';
+import {
+  MAP_ID_CROSSROAD_SHOPPING_DISTRICT,
+  type MapId,
+} from '../game/maps/MapRegistry';
 
 export interface GameSaveData {
   version: number;
-  score: number;
-  hits: number;
-  ammo: number;
+  inProgress: boolean;
+  mapId: MapId;
   characterId: string;
+  level: number;
+  xp: number;
+  kills: number;
+  elapsedSec: number;
+  hp: number;
+  ammo: number;
+  waveIndex: number;
   skillPoints: number;
   upgrades: MiyoUpgradeLevels;
-  stageWins: number;
-  completedStageIds: string[];
-  bestStageRanks: Record<string, ClearedRank>;
-  unlockedSecretIds: string[];
-  lastStageId: string;
   savedAt: string;
 }
 
 const SAVE_STORAGE_KEY = 'mimimimi2.saveData';
-const CURRENT_SAVE_VERSION = 3;
+const CURRENT_SAVE_VERSION = 4;
 
 export class SaveManager {
   hasSaveData(): boolean {
-    return this.load() !== null;
+    const data = this.load();
+    return data !== null && data.inProgress;
   }
 
   load(): GameSaveData | null {
@@ -38,49 +42,46 @@ export class SaveManager {
       if (
         typeof parsed !== 'object' ||
         parsed === null ||
-        typeof parsed.score !== 'number' ||
-        typeof parsed.hits !== 'number' ||
-        typeof parsed.ammo !== 'number' ||
+        parsed.version !== CURRENT_SAVE_VERSION ||
+        typeof parsed.level !== 'number' ||
+        typeof parsed.xp !== 'number' ||
         typeof parsed.characterId !== 'string'
       ) {
         return null;
       }
 
-      const completedStageIds = Array.isArray(parsed.completedStageIds)
-        ? parsed.completedStageIds.filter((id): id is string => typeof id === 'string')
-        : [];
-      const unlockedSecretIds = Array.isArray(parsed.unlockedSecretIds)
-        ? parsed.unlockedSecretIds.filter((id): id is string => typeof id === 'string')
-        : [];
-
-      const bestStageRanks: Record<string, ClearedRank> = {};
-      if (parsed.bestStageRanks && typeof parsed.bestStageRanks === 'object') {
-        for (const [k, v] of Object.entries(parsed.bestStageRanks)) {
-          if (v === 'victory' || v === 'mediocre') {
-            bestStageRanks[k] = v;
-          }
-        }
-      }
-
       return {
         version: CURRENT_SAVE_VERSION,
-        score: Math.max(0, Math.floor(parsed.score)),
-        hits: Math.max(0, Math.floor(parsed.hits)),
-        ammo: Math.max(0, Math.floor(parsed.ammo)),
+        inProgress: Boolean(parsed.inProgress),
+        mapId: MAP_ID_CROSSROAD_SHOPPING_DISTRICT,
         characterId: parsed.characterId,
+        level: Math.max(1, Math.floor(parsed.level)),
+        xp: Math.max(0, Math.floor(parsed.xp)),
+        kills:
+          typeof parsed.kills === 'number' && Number.isFinite(parsed.kills)
+            ? Math.max(0, Math.floor(parsed.kills))
+            : 0,
+        elapsedSec:
+          typeof parsed.elapsedSec === 'number' && Number.isFinite(parsed.elapsedSec)
+            ? Math.max(0, parsed.elapsedSec)
+            : 0,
+        hp:
+          typeof parsed.hp === 'number' && Number.isFinite(parsed.hp)
+            ? Math.max(1, Math.floor(parsed.hp))
+            : 100,
+        ammo:
+          typeof parsed.ammo === 'number' && Number.isFinite(parsed.ammo)
+            ? Math.max(0, Math.floor(parsed.ammo))
+            : 5,
+        waveIndex:
+          typeof parsed.waveIndex === 'number' && Number.isFinite(parsed.waveIndex)
+            ? Math.max(0, Math.floor(parsed.waveIndex))
+            : 0,
         skillPoints:
           typeof parsed.skillPoints === 'number' && Number.isFinite(parsed.skillPoints)
             ? Math.max(0, Math.floor(parsed.skillPoints))
             : 0,
         upgrades: sanitizeUpgradeLevels(parsed.upgrades),
-        stageWins:
-          typeof parsed.stageWins === 'number' && Number.isFinite(parsed.stageWins)
-            ? Math.max(0, Math.floor(parsed.stageWins))
-            : completedStageIds.length,
-        completedStageIds,
-        bestStageRanks,
-        unlockedSecretIds,
-        lastStageId: typeof parsed.lastStageId === 'string' ? parsed.lastStageId : 'stage-1',
         savedAt: typeof parsed.savedAt === 'string' ? parsed.savedAt : new Date().toISOString(),
       };
     } catch {
@@ -93,9 +94,6 @@ export class SaveManager {
       version: CURRENT_SAVE_VERSION,
       ...data,
       upgrades: sanitizeUpgradeLevels(data.upgrades),
-      completedStageIds: [...new Set(data.completedStageIds)],
-      unlockedSecretIds: [...new Set(data.unlockedSecretIds)],
-      bestStageRanks: { ...data.bestStageRanks },
       savedAt: new Date().toISOString(),
     };
     try {
@@ -108,17 +106,18 @@ export class SaveManager {
 
   createFreshState(): Omit<GameSaveData, 'version' | 'savedAt'> {
     return {
-      score: 0,
-      hits: 0,
-      ammo: 5,
+      inProgress: true,
+      mapId: MAP_ID_CROSSROAD_SHOPPING_DISTRICT,
       characterId: 'miyo',
+      level: 1,
+      xp: 0,
+      kills: 0,
+      elapsedSec: 0,
+      hp: 100,
+      ammo: 5,
+      waveIndex: 0,
       skillPoints: 0,
       upgrades: createDefaultUpgradeLevels(),
-      stageWins: 0,
-      completedStageIds: [],
-      bestStageRanks: {},
-      unlockedSecretIds: [],
-      lastStageId: 'stage-1',
     };
   }
 

@@ -7,14 +7,20 @@
     "targetHit": "Hit! -{{points}}",
     "languageChanged": "Language switched to {{language}}.",
     "newGameStarted": "New game started.",
-    "gameResumed": "Save data loaded (Score: {{score}}).",
+    "gameResumed": "Resumed active run (Lv. {{level}}).",
     "saveCleared": "Save data deleted.",
     "stageAutoSaved": "Stage cleared! Progress auto-saved.",
-    "upgradeSaved": "Upgrades saved!"
+    "upgradeSaved": "Upgrades saved!",
+    "levelUp": "LEVEL UP! Reached Lv. {{level}} (+{{sp}} SP)"
   },
   "wave": {
     "stage1Wave2": "Wave 2 / 3 — Two Trinity Mob reinforcements are sprinting in from the far end of the street!",
-    "stage1Wave3": "Wave 3 / 3 — Three Trinity Mobs flanking from both ends of the street!"
+    "stage1Wave3": "Wave 3 / 3 — Three Trinity Mobs flanking from both ends of the street!",
+    "survivorWave1": "Crossroad Shopping District — Wave {{wave}} / {{total}}: Trinity Mob patrol approaching!",
+    "survivorWave2": "Wave {{wave}} / {{total}} — Enemies closing in from East & West avenues!",
+    "survivorWaveBoss1": "Wave {{wave}} / {{total}} — WARNING! Sunaookami Shiroko has entered the district!",
+    "survivorWave4": "Wave {{wave}} / {{total}} — Heavy squad converging from all four directions!",
+    "survivorWaveFinal": "FINAL WAVE {{wave}} / {{total}} — Twin Shirokos & full squad incoming! Survive to victory!"
   },
   "combat": {
     "normalHit": "HIT -{{damage}}",

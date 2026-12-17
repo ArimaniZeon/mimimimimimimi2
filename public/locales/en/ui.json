@@ -23,7 +23,8 @@
     "landscape": "LANDSCAPE",
     "targetsHit": "Hits: {{count}}",
     "coverPrompt": "Press C / Tap Cover to hide behind cover",
-    "controlsHint": "WASD Move · Drag Camera · Auto-Fire in Range · R Reload · Esc Pause"
+    "controlsHint": "WASD Move · Drag Camera · Auto-Fire in Range · R Reload · Esc Pause",
+    "level": "LV."
   },
   "buttons": {
     "fire": "FIRE",
@@ -45,18 +46,22 @@
   },
   "pause": {
     "resume": "Resume Game",
-    "restart": "Restart Stage",
-    "returnTitle": "Return to Title"
+    "restart": "Restart Run",
+    "returnTitle": "Return to Title",
+    "viewStats": "View Stats"
   },
   "result": {
     "victoryTitle": "GREAT VICTORY!",
-    "mediocreTitle": "STAGE CLEARED",
+    "mediocreTitle": "SURVIVED",
     "defeatTitle": "DEFEAT",
     "scoreLabel": "Final Score",
     "hitsLabel": "Enemy Defeated",
     "hpLabel": "Remaining HP",
     "spEarnedLabel": "Skill Points Earned",
-    "spTotalLabel": "Available Skill Points"
+    "spTotalLabel": "Available Skill Points",
+    "levelLabel": "Final Level",
+    "killsLabel": "Enemies Defeated",
+    "timeLabel": "Survival Time"
   },
   "stageSelect": {
     "title": "Stage Select",
@@ -81,9 +86,9 @@
     "availableSp": "Available SP",
     "maxBadge": "MAX",
     "unitDistance": "u",
-    "saveAndProceed": "Save & Proceed",
+    "saveAndProceed": "Confirm & Resume",
     "confirmTitle": "Confirm Save & Exit",
-    "confirmMessage": "Save your current upgrade allocation and continue to the Stage Select screen? (Spent this session: {{spent}} SP · Remaining saved: {{remaining}} SP)",
+    "confirmMessage": "Confirm your upgrade allocation and resume battle? (Spent: {{spent}} SP · Remaining: {{remaining}} SP)",
     "stats": {
       "hp": {
         "name": "HP",
@@ -156,6 +161,7 @@
     }
   },
   "changelog": {
+    "v2_1_0": "Built the 500x500 Crossroad Shopping District map asset with crossing zebra crosswalks, straight avenues, and traversable alleys; replaced Score with Level/EXP progression (auto-opening Upgrade with +5 SP on level-up), added read-only View Stats in Pause, and unified gameplay into a single continuous Survivor run.",
     "v2_0_1": "Fixed auto-fire not triggering against reinforcement waves while moving/dodging in the open, and upgraded the bottom-right camera circle into a continuous 360° analog joystick.",
     "v2_0_0": "Converted game to 3D Survivor-like mode: removed cover/crouch mechanics and cover button, kept only a few open street obstacles, added automatic closest-enemy targeting and auto-firing with full original animations, auto/manual reload, and camera-only right orb.",
     "v1_2_1": "Fixed Trinity Mob hitbox offset caused by off-axis baked props in NP0024_Body by centering models on Bip001, fixed cover-flanking hit detection, and moved Stage 1 Wave 2 reinforcements to run in from the farther street end.",
@@ -175,5 +181,12 @@
   },
   "modal": {
     "aboutTitle": "About This Game"
+  },
+  "maps": {
+    "crossroadShoppingDistrict": "Crossroad Shopping District"
+  },
+  "statsView": {
+    "title": "Character Stats — Sakurai Miyo",
+    "upgradeHint": "Read-only preview. Skill points can be allocated automatically when you level up."
   }
 }

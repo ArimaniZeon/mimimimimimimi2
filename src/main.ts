@@ -2,7 +2,7 @@ import './styles/main.css';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import { OrientationManager } from './core/OrientationManager';
-import { SaveManager, type ClearedRank } from './core/SaveManager';
+import { SaveManager } from './core/SaveManager';
 import { SettingsManager } from './core/SettingsManager';
 import { AudioManager } from './core/AudioManager';
 import {
@@ -10,23 +10,22 @@ import {
   computeStatValue,
   createDefaultUpgradeLevels,
   formatStatValue,
+  getXpRequiredForLevel,
+  LEVEL_UP_SKILL_POINTS,
   MIYO_UPGRADE_SPECS,
   UPGRADE_SPEC_BY_KEY,
   type MiyoUpgradeLevels,
   type UpgradeStatKey,
 } from './core/CombatStats';
-import {
-  getStageById,
-  getVisibleStagesNewestFirst,
-  type StageProgressContext,
-} from './core/StageRegistry';
+import { CROSSROAD_SURVIVOR_RUN } from './core/SurvivorRunConfig';
 import { GAME_VERSION } from './core/VersionInfo';
 import { I18nManager } from './i18n/I18nManager';
 import { ModelLoader } from './game/ModelLoader';
 import {
   ShooterScene,
   type CombatFeedbackEvent,
-  type StageResultSummary,
+  type RunResultSummary,
+  type ShooterStateSnapshot,
 } from './game/ShooterScene';
 import { VirtualJoystick } from './ui/VirtualJoystick';
 import { AimFirePad } from './ui/AimFirePad';
@@ -50,6 +49,13 @@ function registerPwaServiceWorker(): void {
   }
 }
 
+function formatDurationMMSS(totalSeconds: number): string {
+  const sec = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(sec / 60);
+  const rem = sec % 60;
+  return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+}
+
 async function bootstrap(): Promise<void> {
   registerPwaServiceWorker();
 
@@ -66,44 +72,47 @@ async function bootstrap(): Promise<void> {
   // Gameplay Minimal Floating HUD & Controls
   const combatFeedbackEl = document.getElementById('combat-feedback')!;
   const hudStatusTrigger = document.getElementById('hud-status-trigger') as HTMLButtonElement;
-  const hudScoreBox = document.getElementById('hud-score-box')!;
+  const hudLevelBox = document.getElementById('hud-level-box')!;
+  const statLevelEl = document.getElementById('stat-level')!;
+  const statXpTextEl = document.getElementById('stat-xp-text')!;
+  const hudXpFill = document.getElementById('hud-xp-fill') as HTMLElement;
   const controlsLayer = document.getElementById('controls-layer')!;
   const controlsHint = document.getElementById('controls-hint')!;
   const statHp = document.getElementById('stat-hp')!;
   const playerHpFill = document.getElementById('player-hp-fill') as HTMLElement;
-  const statScore = document.getElementById('stat-score')!;
   const joystickEl = document.getElementById('virtual-joystick')!;
   const aimFirePadEl = document.getElementById('aim-fire-pad')!;
   const btnReload = document.getElementById('btn-reload') as HTMLButtonElement;
   const statAmmo = document.getElementById('stat-ammo')!;
   const toastEl = document.getElementById('system-toast')!;
 
-  // Pause Overlay Elements
+  // Pause Overlay Elements (4 Fluorescent Green Buttons)
   const pauseOverlay = document.getElementById('pause-overlay')!;
   const btnPauseResume = document.getElementById('btn-pause-resume') as HTMLButtonElement;
+  const btnPauseStats = document.getElementById('btn-pause-stats') as HTMLButtonElement;
   const btnPauseRestart = document.getElementById('btn-pause-restart') as HTMLButtonElement;
   const btnPauseTitle = document.getElementById('btn-pause-title') as HTMLButtonElement;
 
-  // Result Overlay Elements
+  // Read-Only Stats View Modal (Opened from Pause -> View Stats)
+  const statsViewOverlay = document.getElementById('stats-view-overlay')!;
+  const statsViewLevelPill = document.getElementById('stats-view-level-pill')!;
+  const statsViewSp = document.getElementById('stats-view-sp')!;
+  const statsViewList = document.getElementById('stats-view-list')!;
+  const btnStatsViewClose = document.getElementById('btn-stats-view-close') as HTMLButtonElement;
+
+  // Result Overlay Elements (Survivor Single Run — No Upgrade Button, No Score)
   const resultOverlay = document.getElementById('result-overlay')!;
   const resultTitle = document.getElementById('result-title')!;
-  const resultScore = document.getElementById('result-score')!;
+  const resultLevel = document.getElementById('result-level')!;
+  const resultKills = document.getElementById('result-kills')!;
+  const resultTime = document.getElementById('result-time')!;
   const resultHp = document.getElementById('result-hp')!;
-  const resultSpEarned = document.getElementById('result-sp-earned')!;
-  const resultSpTotal = document.getElementById('result-sp-total')!;
-  const btnResultUpgrade = document.getElementById('btn-result-upgrade') as HTMLButtonElement;
   const btnResultRetry = document.getElementById('btn-result-retry') as HTMLButtonElement;
-  const btnResultStages = document.getElementById('btn-result-stages') as HTMLButtonElement;
   const btnResultTitle = document.getElementById('btn-result-title')!;
 
-  // Stage Select Overlay Elements
-  const stageSelectOverlay = document.getElementById('stage-select-overlay')!;
-  const stageSelectSp = document.getElementById('stage-select-sp')!;
-  const stageSelectList = document.getElementById('stage-select-list')!;
-  const btnStageSelectTitle = document.getElementById('btn-stage-select-title')!;
-
-  // Upgrade Modal & Confirmation Dialog Elements
+  // Level-Up Upgrade Modal & Confirmation Dialog Elements
   const upgradeOverlay = document.getElementById('upgrade-overlay')!;
+  const upgradeLevelPill = document.getElementById('upgrade-level-pill')!;
   const upgradeSpCount = document.getElementById('upgrade-sp-count')!;
   const upgradeList = document.getElementById('upgrade-list')!;
   const btnUpgradeConfirm = document.getElementById('btn-upgrade-confirm') as HTMLButtonElement;
@@ -147,19 +156,15 @@ async function bootstrap(): Promise<void> {
   const audio = new AudioManager();
   audio.applySettings(settingsManager.getSettings());
 
-  // Persistent Player Progression State
-  const initialSave = saveManager.load();
-  let skillPoints = initialSave?.skillPoints ?? 0;
-  let upgrades: MiyoUpgradeLevels = initialSave?.upgrades ?? createDefaultUpgradeLevels();
-  let stageWins = initialSave?.stageWins ?? 0;
-  let completedStageIds: string[] = initialSave?.completedStageIds ?? [];
-  let bestStageRanks: Record<string, ClearedRank> = initialSave?.bestStageRanks ?? {};
-  let unlockedSecretIds: string[] = initialSave?.unlockedSecretIds ?? [];
-  let activeStageId = initialSave?.lastStageId ?? 'stage-1';
+  // Active Survivor Run Progression State
+  let level = 1;
+  let xp = 0;
+  let skillPoints = 0;
+  let upgrades: MiyoUpgradeLevels = createDefaultUpgradeLevels();
 
-  // Draft Upgrade Allocation State (committed only when user confirms save)
-  let draftSkillPoints = skillPoints;
-  let draftUpgrades: MiyoUpgradeLevels = { ...upgrades };
+  // Draft Upgrade Allocation State (committed only on Confirm)
+  let draftSkillPoints = 0;
+  let draftUpgrades: MiyoUpgradeLevels = createDefaultUpgradeLevels();
 
   let toastTimer = 0;
   const showToast = (message: string, durationMs = 2200) => {
@@ -170,6 +175,15 @@ async function bootstrap(): Promise<void> {
       toastEl.classList.add('hidden');
     }, durationMs);
   };
+
+  const renderLevelHud = () => {
+    const required = getXpRequiredForLevel(level);
+    const pct = Math.max(0, Math.min(100, (xp / Math.max(1, required)) * 100));
+    statLevelEl.textContent = String(level);
+    statXpTextEl.textContent = `${xp} / ${required}`;
+    hudXpFill.style.width = `${pct.toFixed(1)}%`;
+  };
+  renderLevelHud();
 
   let feedbackTimer = 0;
   const showCombatFeedback = (event: CombatFeedbackEvent) => {
@@ -266,19 +280,14 @@ async function bootstrap(): Promise<void> {
     btnClearSave.classList.toggle('hidden', !hasSave);
   };
 
-  const getProgressContext = (): StageProgressContext => ({
-    completedStageIds,
-    unlockedSecretIds,
-    bestStageRanks,
-  });
-
-  // 4. Initialize 3D Survivor-like Street Shooter Scene (Miyo Auto-Aim vs Multi-Wave Enemies, Pure Unlit)
+  // 4. Initialize 3D Survivor Scene on 500x500 Crossroad Shopping District (Pure Unlit)
   const MIYO_CHARACTER_ID = 'miyo';
   let inGameplay = false;
   let isPaused = false;
-  let lastResult: StageResultSummary | null = null;
+  let levelUpUpgradeActive = false;
+  let lastResult: RunResultSummary | null = null;
 
-  const renderResultCard = (summary: StageResultSummary) => {
+  const renderResultCard = (summary: RunResultSummary) => {
     const titleKey =
       summary.rank === 'victory'
         ? 'ui:result.victoryTitle'
@@ -288,294 +297,35 @@ async function bootstrap(): Promise<void> {
     resultTitle.textContent = i18n.t(titleKey);
     resultTitle.classList.toggle('rank-mediocre', summary.rank === 'mediocre');
     resultTitle.classList.toggle('rank-defeat', summary.rank === 'defeat');
-    resultScore.textContent = String(summary.score);
+    resultLevel.textContent = `Lv. ${level}`;
+    resultKills.textContent = String(summary.kills);
+    resultTime.textContent = formatDurationMMSS(summary.elapsedSec);
     resultHp.textContent = `${summary.hp} / ${summary.maxHp}`;
-    resultSpEarned.textContent = `+${summary.earnedSkillPoints} SP`;
-    resultSpTotal.textContent = `${skillPoints} SP`;
-
-    const cleared = summary.rank !== 'defeat';
-    btnResultUpgrade.classList.toggle('hidden', !cleared);
-    btnResultStages.classList.toggle('hidden', !cleared);
-    btnResultRetry.classList.toggle('hidden', cleared);
   };
 
-  const persistProgress = () => {
+  const persistActiveRun = () => {
+    if (!inGameplay) return;
     const snap = scene.getStateSnapshot();
     saveManager.save({
-      score: snap.score,
-      hits: snap.hits,
-      ammo: snap.ammo,
+      inProgress: true,
+      mapId: CROSSROAD_SURVIVOR_RUN.mapId,
       characterId: MIYO_CHARACTER_ID,
+      level,
+      xp,
+      kills: snap.kills,
+      elapsedSec: snap.elapsedSec,
+      hp: snap.hp,
+      ammo: snap.ammo,
+      waveIndex: snap.waveIndex,
       skillPoints,
       upgrades,
-      stageWins,
-      completedStageIds,
-      bestStageRanks,
-      unlockedSecretIds,
-      lastStageId: activeStageId,
     });
     refreshSaveUI();
   };
 
-  const scene = new ShooterScene(viewport, {
-    onAmmoChange: (ammo, _maxAmmo, reloading) => {
-      statAmmo.textContent = reloading ? '...' : String(ammo);
-      btnReload.classList.toggle('is-empty', ammo === 0);
-      btnReload.classList.toggle('is-reloading', reloading);
-    },
-    onHpChange: (hp, maxHp) => {
-      statHp.textContent = `${hp} / ${maxHp}`;
-      const pct = Math.max(0, Math.min(100, (hp / Math.max(1, maxHp)) * 100));
-      playerHpFill.style.width = `${pct.toFixed(1)}%`;
-      hudStatusTrigger.classList.toggle('is-low', hp <= maxHp * 0.35);
-    },
-    onScoreChange: (score) => {
-      statScore.textContent = String(score);
-    },
-    onShotFired: () => {
-      audio.playShot();
-    },
-    onEnemyShotFired: () => {
-      audio.playEnemyShot();
-    },
-    onWaveStart: (waveNumber, totalWaves, bannerKey) => {
-      if (bannerKey) {
-        showToast(i18n.t(bannerKey, { wave: waveNumber, total: totalWaves }), 2600);
-      }
-    },
-    onCombatFeedback: (event) => {
-      showCombatFeedback(event);
-    },
-    onPlayerDamaged: () => {
-      audio.playDamage();
-      flashDamage();
-    },
-    onReloadStart: () => {
-      audio.playReload();
-      showToast(i18n.t('system:status.reloading'), 1500);
-    },
-    onReloadComplete: (ammo, maxAmmo) => {
-      showToast(i18n.t('system:status.reloaded', { ammo, maxAmmo }), 1300);
-    },
-    onStageFinished: (summary) => {
-      inGameplay = false;
-      isPaused = false;
-      lastResult = summary;
-
-      if (summary.rank !== 'defeat') {
-        skillPoints += summary.earnedSkillPoints;
-        stageWins += 1;
-        if (!completedStageIds.includes(summary.stageId)) {
-          completedStageIds = [...completedStageIds, summary.stageId];
-        }
-        const prevRank = bestStageRanks[summary.stageId];
-        if (!prevRank || summary.rank === 'victory') {
-          bestStageRanks = { ...bestStageRanks, [summary.stageId]: summary.rank };
-        }
-        // Automatically save right after completing every stage!
-        persistProgress();
-        showToast(i18n.t('system:status.stageAutoSaved'), 2000);
-      }
-
-      document.body.classList.remove('is-playing');
-      scene.setPaused(false);
-      scene.setInputBlocked(true);
-      joystick.reset();
-      aimFirePad.reset();
-      pauseOverlay.classList.add('hidden');
-      combatFeedbackEl.classList.add('hidden');
-      hudStatusTrigger.classList.add('hidden');
-      hudScoreBox.classList.add('hidden');
-      controlsLayer.classList.add('hidden');
-      controlsHint.classList.add('hidden');
-      renderResultCard(summary);
-      resultOverlay.classList.remove('hidden');
-    },
-  });
-
-  scene.setPlayerStats(computeMiyoStats(upgrades));
-
-  // Bottom-left Circular Orb Joystick
-  const joystick = new VirtualJoystick(joystickEl, (x, y) => {
-    scene.setJoystickVector(x, y);
-  });
-
-  // Bottom-right Continuous 360° Analog Camera Look Orb
-  const aimFirePad = new AimFirePad(aimFirePadEl, {
-    onStickChange: (x, y) => scene.setCameraStickVector(x, y),
-  });
-
-  scene.updateViewport(orientation.getMetrics());
-  orientation.onChange((metrics) => {
-    scene.updateViewport(metrics);
-  });
-
-  // 5. Pause & Resume System
-  const pauseGame = () => {
-    if (!inGameplay || isPaused) return;
-    isPaused = true;
-    document.body.classList.remove('is-playing');
-    joystick.reset();
-    aimFirePad.reset();
-    scene.setPaused(true);
-    scene.setInputBlocked(true);
-    pauseOverlay.classList.remove('hidden');
-  };
-
-  const resumeGame = () => {
-    if (!inGameplay || !isPaused) return;
-    isPaused = false;
-    pauseOverlay.classList.add('hidden');
-    document.body.classList.add('is-playing');
-    scene.setPaused(false);
-    scene.setInputBlocked(false);
-  };
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && inGameplay && !isPaused) pauseGame();
-  });
-  window.addEventListener('blur', () => {
-    if (inGameplay && !isPaused) pauseGame();
-  });
-  window.addEventListener('pagehide', () => {
-    if (inGameplay && !isPaused) pauseGame();
-  });
-  if (Capacitor.isNativePlatform()) {
-    CapacitorApp.addListener('appStateChange', ({ isActive }) => {
-      if (!isActive && inGameplay && !isPaused) pauseGame();
-    }).catch(() => {});
-  }
-
-  // 6. Screen Transition Helpers (Title <-> Stage Select <-> Gameplay <-> Result)
-  const launchStage = (stageId: string) => {
-    activeStageId = stageId;
-    const stageDef = getStageById(stageId);
-    scene.setPlayerStats(computeMiyoStats(upgrades));
-    scene.startStage(stageDef);
-
-    orientation.tryLockWebLandscape();
-    inGameplay = true;
-    isPaused = false;
-    lastResult = null;
-    document.body.classList.add('is-playing');
-    titleScreen.classList.add('hidden');
-    stageSelectOverlay.classList.add('hidden');
-    pauseOverlay.classList.add('hidden');
-    resultOverlay.classList.add('hidden');
-    upgradeOverlay.classList.add('hidden');
-    confirmUpgradeOverlay.classList.add('hidden');
-    hudStatusTrigger.classList.remove('hidden');
-    hudScoreBox.classList.remove('hidden');
-    controlsLayer.classList.remove('hidden');
-    controlsHint.classList.remove('hidden');
-    scene.setSceneMode('playing');
-    scene.setPaused(false);
-    scene.setInputBlocked(false);
-  };
-
-  const renderStageSelect = () => {
-    stageSelectSp.textContent = String(skillPoints);
-    stageSelectList.innerHTML = '';
-
-    const ctx = getProgressContext();
-    const visibleStages = getVisibleStagesNewestFirst(ctx);
-
-    for (const stage of visibleStages) {
-      const isCleared = completedStageIds.includes(stage.id);
-      const bestRank = bestStageRanks[stage.id];
-
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'stage-card';
-      if (stage.category === 'branch') btn.classList.add('is-branch');
-      if (stage.category === 'secret') btn.classList.add('is-secret');
-
-      const badges: string[] = [];
-      if (stage.category === 'branch') {
-        badges.push(`<span class="stage-badge stage-badge-branch">${i18n.t('ui:stageSelect.branchBadge')}</span>`);
-      } else if (stage.category === 'secret') {
-        badges.push(`<span class="stage-badge stage-badge-secret">${i18n.t('ui:stageSelect.secretBadge')}</span>`);
-      }
-
-      if (!isCleared) {
-        badges.push(`<span class="stage-badge stage-badge-new">${i18n.t('ui:stageSelect.newBadge')}</span>`);
-      } else if (bestRank === 'victory') {
-        badges.push(`<span class="stage-badge stage-badge-cleared">${i18n.t('ui:result.victoryTitle')}</span>`);
-      } else {
-        badges.push(`<span class="stage-badge stage-badge-cleared">${i18n.t('ui:stageSelect.clearedBadge')}</span>`);
-      }
-
-      btn.innerHTML = `
-        <div class="stage-card-main">
-          <div class="stage-card-top">
-            <span class="stage-code">${stage.code}</span>
-            <span class="stage-name">${i18n.t(stage.titleKey)}</span>
-            ${badges.join('')}
-          </div>
-          <p class="stage-desc">${i18n.t(stage.descKey)}</p>
-        </div>
-        <span class="stage-card-cta">${i18n.t('ui:stageSelect.playCta')} ▶</span>
-      `;
-
-      btn.addEventListener('click', () => {
-        audio.playUiClick();
-        launchStage(stage.id);
-      });
-
-      stageSelectList.appendChild(btn);
-    }
-  };
-
-  const openStageSelect = () => {
-    inGameplay = false;
-    isPaused = false;
-    document.body.classList.remove('is-playing');
-    scene.setPaused(false);
-    scene.setInputBlocked(true);
-    joystick.reset();
-    aimFirePad.reset();
-    titleScreen.classList.add('hidden');
-    pauseOverlay.classList.add('hidden');
-    resultOverlay.classList.add('hidden');
-    upgradeOverlay.classList.add('hidden');
-    confirmUpgradeOverlay.classList.add('hidden');
-    combatFeedbackEl.classList.add('hidden');
-    hudStatusTrigger.classList.add('hidden');
-    hudScoreBox.classList.add('hidden');
-    controlsLayer.classList.add('hidden');
-    controlsHint.classList.add('hidden');
-    scene.setSceneMode('title');
-    renderStageSelect();
-    stageSelectOverlay.classList.remove('hidden');
-  };
-
-  const returnToTitle = () => {
-    inGameplay = false;
-    isPaused = false;
-    lastResult = null;
-    document.body.classList.remove('is-playing');
-    scene.setPaused(false);
-    scene.setInputBlocked(false);
-    joystick.reset();
-    aimFirePad.reset();
-    pauseOverlay.classList.add('hidden');
-    storyOverlay.classList.add('hidden');
-    resultOverlay.classList.add('hidden');
-    stageSelectOverlay.classList.add('hidden');
-    upgradeOverlay.classList.add('hidden');
-    confirmUpgradeOverlay.classList.add('hidden');
-    combatFeedbackEl.classList.add('hidden');
-    hudStatusTrigger.classList.add('hidden');
-    hudScoreBox.classList.add('hidden');
-    controlsLayer.classList.add('hidden');
-    controlsHint.classList.add('hidden');
-    titleScreen.classList.remove('hidden');
-    scene.setSceneMode('title');
-    refreshSaveUI();
-  };
-
-  // 7. Upgrade Modal Renderer (Draft Allocation + Confirm Save Dialog)
+  // Level-Up Auto-Upgrade Modal Renderer (Draft + Confirm -> Resume Battle)
   const renderUpgradeModal = () => {
+    upgradeLevelPill.textContent = `Lv. ${level}`;
     upgradeSpCount.textContent = String(draftSkillPoints);
     upgradeList.innerHTML = '';
     const unitLabel = i18n.t('ui:upgrade.unitDistance');
@@ -638,14 +388,269 @@ async function bootstrap(): Promise<void> {
     }
   };
 
-  const openUpgradeModal = () => {
+  // Read-Only Stats View Modal Renderer (Pause -> View Stats; Browse Only)
+  const renderStatsViewModal = () => {
+    const required = getXpRequiredForLevel(level);
+    statsViewLevelPill.textContent = `Lv. ${level} (${xp}/${required})`;
+    statsViewSp.textContent = String(skillPoints);
+    statsViewList.innerHTML = '';
+    const unitLabel = i18n.t('ui:upgrade.unitDistance');
+
+    for (const spec of MIYO_UPGRADE_SPECS) {
+      const lv = upgrades[spec.key];
+      const curVal = computeStatValue(spec, lv);
+      const pct = Math.round((lv / spec.maxLevel) * 100);
+      const curText = formatStatValue(spec, curVal, unitLabel);
+
+      const card = document.createElement('div');
+      card.className = 'upgrade-item';
+      card.innerHTML = `
+        <div class="upgrade-item-top">
+          <span class="upgrade-item-name">${i18n.t(`ui:upgrade.stats.${spec.key}.name`)}</span>
+          <span class="upgrade-item-lv">Lv.${lv} / ${spec.maxLevel}</span>
+        </div>
+        <p class="upgrade-item-desc">${i18n.t(`ui:upgrade.stats.${spec.key}.desc`)}</p>
+        <div class="upgrade-bar"><div class="upgrade-bar-fill" style="width:${pct}%"></div></div>
+        <div class="upgrade-item-bottom">
+          <span class="upgrade-item-val">${curText}</span>
+        </div>
+      `;
+      statsViewList.appendChild(card);
+    }
+  };
+
+  const triggerLevelUpUpgradeModal = (levelsGained: number) => {
+    if (!inGameplay) return;
+    levelUpUpgradeActive = true;
+    isPaused = true;
+    document.body.classList.remove('is-playing');
+    joystick.reset();
+    aimFirePad.reset();
+    scene.setPaused(true);
+    scene.setInputBlocked(true);
+    pauseOverlay.classList.add('hidden');
+    statsViewOverlay.classList.add('hidden');
+
+    audio.playLevelUp();
+    showToast(
+      i18n.t('system:status.levelUp', {
+        level,
+        sp: levelsGained * LEVEL_UP_SKILL_POINTS,
+      }),
+      2600,
+    );
+
     draftSkillPoints = skillPoints;
     draftUpgrades = { ...upgrades };
     renderUpgradeModal();
     upgradeOverlay.classList.remove('hidden');
   };
 
-  // 8. Populate Settings Controls (Language, Volume, Mute)
+  const scene = new ShooterScene(viewport, {
+    onAmmoChange: (ammo, _maxAmmo, reloading) => {
+      statAmmo.textContent = reloading ? '...' : String(ammo);
+      btnReload.classList.toggle('is-empty', ammo === 0);
+      btnReload.classList.toggle('is-reloading', reloading);
+    },
+    onHpChange: (hp, maxHp) => {
+      statHp.textContent = `${hp} / ${maxHp}`;
+      const pct = Math.max(0, Math.min(100, (hp / Math.max(1, maxHp)) * 100));
+      playerHpFill.style.width = `${pct.toFixed(1)}%`;
+      hudStatusTrigger.classList.toggle('is-low', hp <= maxHp * 0.35);
+    },
+    onEnemyKilled: (_enemyId, xpReward) => {
+      xp += xpReward;
+      let levelsGained = 0;
+      while (xp >= getXpRequiredForLevel(level)) {
+        xp -= getXpRequiredForLevel(level);
+        level += 1;
+        skillPoints += LEVEL_UP_SKILL_POINTS;
+        levelsGained += 1;
+      }
+      renderLevelHud();
+
+      if (levelsGained > 0) {
+        triggerLevelUpUpgradeModal(levelsGained);
+      }
+    },
+    onShotFired: () => {
+      audio.playShot();
+    },
+    onEnemyShotFired: () => {
+      audio.playEnemyShot();
+    },
+    onWaveStart: (waveNumber, totalWaves, bannerKey) => {
+      if (waveNumber > 1) {
+        persistActiveRun();
+      }
+      if (bannerKey) {
+        showToast(i18n.t(bannerKey, { wave: waveNumber, total: totalWaves }), 2600);
+      }
+    },
+    onCombatFeedback: (event) => {
+      showCombatFeedback(event);
+    },
+    onPlayerDamaged: () => {
+      audio.playDamage();
+      flashDamage();
+    },
+    onReloadStart: () => {
+      audio.playReload();
+      showToast(i18n.t('system:status.reloading'), 1500);
+    },
+    onReloadComplete: (ammo, maxAmmo) => {
+      showToast(i18n.t('system:status.reloaded', { ammo, maxAmmo }), 1300);
+    },
+    onRunFinished: (summary) => {
+      inGameplay = false;
+      isPaused = false;
+      levelUpUpgradeActive = false;
+      lastResult = summary;
+
+      // Survivor run finished — clear in-progress run save so Continue only resumes active runs
+      saveManager.clear();
+      refreshSaveUI();
+
+      document.body.classList.remove('is-playing');
+      scene.setPaused(false);
+      scene.setInputBlocked(true);
+      joystick.reset();
+      aimFirePad.reset();
+      pauseOverlay.classList.add('hidden');
+      statsViewOverlay.classList.add('hidden');
+      upgradeOverlay.classList.add('hidden');
+      confirmUpgradeOverlay.classList.add('hidden');
+      combatFeedbackEl.classList.add('hidden');
+      hudStatusTrigger.classList.add('hidden');
+      hudLevelBox.classList.add('hidden');
+      controlsLayer.classList.add('hidden');
+      controlsHint.classList.add('hidden');
+      renderResultCard(summary);
+      resultOverlay.classList.remove('hidden');
+    },
+  });
+
+  scene.setPlayerStats(computeMiyoStats(upgrades));
+
+  // Bottom-left Circular Orb Joystick
+  const joystick = new VirtualJoystick(joystickEl, (x, y) => {
+    scene.setJoystickVector(x, y);
+  });
+
+  // Bottom-right Continuous 360° Analog Camera Look Orb
+  const aimFirePad = new AimFirePad(aimFirePadEl, {
+    onStickChange: (x, y) => scene.setCameraStickVector(x, y),
+  });
+
+  scene.updateViewport(orientation.getMetrics());
+  orientation.onChange((metrics) => {
+    scene.updateViewport(metrics);
+  });
+
+  // 5. Pause & Resume System
+  const pauseGame = () => {
+    if (!inGameplay || isPaused || levelUpUpgradeActive) return;
+    isPaused = true;
+    document.body.classList.remove('is-playing');
+    joystick.reset();
+    aimFirePad.reset();
+    scene.setPaused(true);
+    scene.setInputBlocked(true);
+    persistActiveRun();
+    pauseOverlay.classList.remove('hidden');
+  };
+
+  const resumeGame = () => {
+    if (!inGameplay || !isPaused || levelUpUpgradeActive) return;
+    isPaused = false;
+    statsViewOverlay.classList.add('hidden');
+    pauseOverlay.classList.add('hidden');
+    document.body.classList.add('is-playing');
+    scene.setPaused(false);
+    scene.setInputBlocked(false);
+  };
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && inGameplay && !isPaused && !levelUpUpgradeActive) pauseGame();
+  });
+  window.addEventListener('blur', () => {
+    if (inGameplay && !isPaused && !levelUpUpgradeActive) pauseGame();
+  });
+  window.addEventListener('pagehide', () => {
+    if (inGameplay && !isPaused && !levelUpUpgradeActive) pauseGame();
+  });
+  if (Capacitor.isNativePlatform()) {
+    CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+      if (!isActive && inGameplay && !isPaused && !levelUpUpgradeActive) pauseGame();
+    }).catch(() => {});
+  }
+
+  // 6. Screen Transition Helpers (Title <-> Single-Map Survivor Gameplay <-> Result)
+  const launchSurvivorRun = (initialSnap?: Partial<ShooterStateSnapshot>) => {
+    scene.setPlayerStats(computeMiyoStats(upgrades));
+    scene.startSurvivorRun(CROSSROAD_SURVIVOR_RUN, initialSnap);
+    renderLevelHud();
+
+    orientation.tryLockWebLandscape();
+    inGameplay = true;
+    isPaused = false;
+    levelUpUpgradeActive = false;
+    lastResult = null;
+    document.body.classList.add('is-playing');
+    titleScreen.classList.add('hidden');
+    pauseOverlay.classList.add('hidden');
+    statsViewOverlay.classList.add('hidden');
+    resultOverlay.classList.add('hidden');
+    upgradeOverlay.classList.add('hidden');
+    confirmUpgradeOverlay.classList.add('hidden');
+    hudStatusTrigger.classList.remove('hidden');
+    hudLevelBox.classList.remove('hidden');
+    controlsLayer.classList.remove('hidden');
+    controlsHint.classList.remove('hidden');
+    scene.setSceneMode('playing');
+    scene.setPaused(false);
+    scene.setInputBlocked(false);
+  };
+
+  const startFreshRun = () => {
+    level = 1;
+    xp = 0;
+    skillPoints = 0;
+    upgrades = createDefaultUpgradeLevels();
+    launchSurvivorRun();
+    persistActiveRun();
+  };
+
+  const returnToTitle = () => {
+    if (inGameplay) {
+      persistActiveRun();
+    }
+    inGameplay = false;
+    isPaused = false;
+    levelUpUpgradeActive = false;
+    lastResult = null;
+    document.body.classList.remove('is-playing');
+    scene.setPaused(false);
+    scene.setInputBlocked(false);
+    joystick.reset();
+    aimFirePad.reset();
+    pauseOverlay.classList.add('hidden');
+    statsViewOverlay.classList.add('hidden');
+    storyOverlay.classList.add('hidden');
+    resultOverlay.classList.add('hidden');
+    upgradeOverlay.classList.add('hidden');
+    confirmUpgradeOverlay.classList.add('hidden');
+    combatFeedbackEl.classList.add('hidden');
+    hudStatusTrigger.classList.add('hidden');
+    hudLevelBox.classList.add('hidden');
+    controlsLayer.classList.add('hidden');
+    controlsHint.classList.add('hidden');
+    titleScreen.classList.remove('hidden');
+    scene.setSceneMode('title');
+    refreshSaveUI();
+  };
+
+  // 7. Populate Settings Controls (Language, Volume, Mute)
   for (const lang of i18n.getLanguages()) {
     const opt = document.createElement('option');
     opt.value = lang.code;
@@ -690,19 +695,17 @@ async function bootstrap(): Promise<void> {
   btnClearSave.addEventListener('click', () => {
     audio.playUiClick();
     saveManager.clear();
+    level = 1;
+    xp = 0;
     skillPoints = 0;
     upgrades = createDefaultUpgradeLevels();
-    stageWins = 0;
-    completedStageIds = [];
-    bestStageRanks = {};
-    unlockedSecretIds = [];
-    activeStageId = 'stage-1';
     scene.setPlayerStats(computeMiyoStats(upgrades));
+    renderLevelHud();
     refreshSaveUI();
     showToast(i18n.t('system:status.saveCleared'), 1800);
   });
 
-  // 9. Preload Miyo.glb, Trinity_Mob.glb & Shiroko.glb Templates (Pure Unlit)
+  // 8. Preload Miyo.glb, Trinity_Mob.glb & Shiroko.glb Templates (Pure Unlit)
   const modelLoader = new ModelLoader();
   const manifest = await modelLoader.loadManifest();
   const miyoConfig =
@@ -719,56 +722,42 @@ async function bootstrap(): Promise<void> {
   if (loadedMiyo) {
     scene.setCharacter(loadedMiyo);
   }
-  scene.setEnemySpawner((enemyId) => modelLoader.spawnCharacterInstance(enemyId));
+  // Enemy clones disable GPU castShadow and use lightweight blob shadows for smooth mobile crowds
+  scene.setEnemySpawner((enemyId) =>
+    modelLoader.spawnCharacterInstance(enemyId, { castShadow: false }),
+  );
 
-  // 10. Title Screen, Stage Select, Pause, Result & Upgrade Button Actions
+  // 9. Title, Pause, Read-Only Stats View, Result & Level-Up Upgrade Actions
   refreshSaveUI();
 
-  // New Game ALWAYS starts completely from scratch (SP = 0, Lv.0 stats, Stage 1)!
   btnTitleStart.addEventListener('click', () => {
     audio.playUiClick();
-    skillPoints = 0;
-    upgrades = createDefaultUpgradeLevels();
-    stageWins = 0;
-    completedStageIds = [];
-    bestStageRanks = {};
-    unlockedSecretIds = [];
-    activeStageId = 'stage-1';
-    launchStage('stage-1');
+    startFreshRun();
     showToast(i18n.t('system:status.newGameStarted'), 1800);
   });
 
-  // Continue goes directly to Stage Select when at least 1 stage has been cleared!
   btnTitleContinue.addEventListener('click', () => {
     if (btnTitleContinue.disabled || !saveManager.hasSaveData()) {
       return;
     }
     const saved = saveManager.load();
-    if (!saved) {
+    if (!saved || !saved.inProgress) {
       refreshSaveUI();
       return;
     }
     audio.playUiClick();
+    level = saved.level;
+    xp = saved.xp;
     skillPoints = saved.skillPoints;
     upgrades = saved.upgrades;
-    stageWins = saved.stageWins;
-    completedStageIds = saved.completedStageIds;
-    bestStageRanks = saved.bestStageRanks;
-    unlockedSecretIds = saved.unlockedSecretIds;
-    activeStageId = saved.lastStageId || 'stage-1';
-    scene.setPlayerStats(computeMiyoStats(upgrades));
-
-    if (completedStageIds.length > 0) {
-      openStageSelect();
-    } else {
-      launchStage('stage-1');
-    }
-    showToast(i18n.t('system:status.gameResumed', { score: saved.score }), 1800);
-  });
-
-  btnStageSelectTitle.addEventListener('click', () => {
-    audio.playUiClick();
-    returnToTitle();
+    launchSurvivorRun({
+      kills: saved.kills,
+      elapsedSec: saved.elapsedSec,
+      hp: saved.hp,
+      ammo: saved.ammo,
+      waveIndex: saved.waveIndex,
+    });
+    showToast(i18n.t('system:status.gameResumed', { level: saved.level }), 1800);
   });
 
   // Top-Left Miyo HP Bar pauses gameplay
@@ -778,14 +767,26 @@ async function bootstrap(): Promise<void> {
     pauseGame();
   });
 
+  // Pause Menu (Exact Order: Resume -> View Stats -> Restart -> Return to Title)
   btnPauseResume.addEventListener('click', () => {
     audio.playUiClick();
     resumeGame();
   });
 
+  btnPauseStats.addEventListener('click', () => {
+    audio.playUiClick();
+    renderStatsViewModal();
+    statsViewOverlay.classList.remove('hidden');
+  });
+
+  btnStatsViewClose.addEventListener('click', () => {
+    audio.playUiClick();
+    statsViewOverlay.classList.add('hidden');
+  });
+
   btnPauseRestart.addEventListener('click', () => {
     audio.playUiClick();
-    launchStage(activeStageId);
+    startFreshRun();
   });
 
   btnPauseTitle.addEventListener('click', () => {
@@ -793,19 +794,10 @@ async function bootstrap(): Promise<void> {
     returnToTitle();
   });
 
-  btnResultUpgrade.addEventListener('click', () => {
-    audio.playUiClick();
-    openUpgradeModal();
-  });
-
-  btnResultStages.addEventListener('click', () => {
-    audio.playUiClick();
-    openStageSelect();
-  });
-
+  // Result Overlay (No Upgrade Button — Survivor single-run)
   btnResultRetry.addEventListener('click', () => {
     audio.playUiClick();
-    launchStage(activeStageId);
+    startFreshRun();
   });
 
   btnResultTitle.addEventListener('click', () => {
@@ -813,7 +805,7 @@ async function bootstrap(): Promise<void> {
     returnToTitle();
   });
 
-  // Upgrade Confirm -> Ask confirmation dialog first!
+  // Level-Up Upgrade Confirm -> Confirmation Dialog -> Commit & Resume Battle!
   btnUpgradeConfirm.addEventListener('click', () => {
     audio.playUiClick();
     const spent = Math.max(0, skillPoints - draftSkillPoints);
@@ -824,24 +816,26 @@ async function bootstrap(): Promise<void> {
     confirmUpgradeOverlay.classList.remove('hidden');
   });
 
-  // Cancel -> Return to Upgrade screen to continue allocating points
   btnConfirmCancel.addEventListener('click', () => {
     audio.playUiClick();
     confirmUpgradeOverlay.classList.add('hidden');
   });
 
-  // Confirm -> Permanently spend allocated points, keep unused points, save again, proceed to Stage Select!
   btnConfirmOk.addEventListener('click', () => {
     audio.playUiClick();
     skillPoints = draftSkillPoints;
     upgrades = { ...draftUpgrades };
     scene.setPlayerStats(computeMiyoStats(upgrades));
-    persistProgress();
+    persistActiveRun();
+
     confirmUpgradeOverlay.classList.add('hidden');
     upgradeOverlay.classList.add('hidden');
-    resultOverlay.classList.add('hidden');
-    showToast(i18n.t('system:status.upgradeSaved'), 1800);
-    openStageSelect();
+    levelUpUpgradeActive = false;
+    isPaused = false;
+    document.body.classList.add('is-playing');
+    scene.setPaused(false);
+    scene.setInputBlocked(false);
+    showToast(i18n.t('system:status.upgradeSaved'), 1600);
   });
 
   btnTitleSettings.addEventListener('click', () => {
@@ -871,7 +865,7 @@ async function bootstrap(): Promise<void> {
     aboutOverlay.classList.add('hidden');
   });
 
-  // 11. Story Dialogue Overlay
+  // 10. Story Dialogue Overlay
   let storyIndex = 0;
   const renderStoryLine = () => {
     const chapter = i18n.getStoryChapter('prologue');
@@ -905,7 +899,7 @@ async function bootstrap(): Promise<void> {
     if (inGameplay && !isPaused) scene.setInputBlocked(false);
   });
 
-  // 12. Live Language Switch Listener
+  // 11. Live Language Switch Listener
   i18n.onChange(() => {
     document.title = i18n.t('ui:game.title');
     settingsLanguageSelect.value = i18n.getCurrentLanguage();
@@ -913,8 +907,8 @@ async function bootstrap(): Promise<void> {
     if (!upgradeOverlay.classList.contains('hidden')) {
       renderUpgradeModal();
     }
-    if (!stageSelectOverlay.classList.contains('hidden')) {
-      renderStageSelect();
+    if (!statsViewOverlay.classList.contains('hidden')) {
+      renderStatsViewModal();
     }
     if (lastResult && !resultOverlay.classList.contains('hidden')) {
       renderResultCard(lastResult);
@@ -924,13 +918,13 @@ async function bootstrap(): Promise<void> {
     }
   });
 
-  // 13. Touch Reload Button (Manual Reload anytime; Auto-Reload when magazine empties)
+  // 12. Touch Reload Button (Manual Reload anytime; Auto-Reload when magazine empties)
   btnReload.addEventListener('click', () => {
-    if (isPaused) return;
+    if (isPaused || levelUpUpgradeActive) return;
     scene.triggerReload();
   });
 
-  // 14. PC Keyboard Controls (WASD Move, R Manual Reload, Esc/P Pause)
+  // 13. PC Keyboard Controls (WASD Move, R Manual Reload, Esc/P Pause)
   const keyToMove: Record<string, 'up' | 'down' | 'left' | 'right'> = {
     KeyW: 'up',
     ArrowUp: 'up',
@@ -942,20 +936,23 @@ async function bootstrap(): Promise<void> {
     ArrowRight: 'right',
   };
 
-  const isModalOpen = () =>
+  const isBlockingModalOpen = () =>
     !settingsOverlay.classList.contains('hidden') ||
     !aboutOverlay.classList.contains('hidden') ||
     !storyOverlay.classList.contains('hidden') ||
     !resultOverlay.classList.contains('hidden') ||
-    !stageSelectOverlay.classList.contains('hidden') ||
     !upgradeOverlay.classList.contains('hidden') ||
     !confirmUpgradeOverlay.classList.contains('hidden');
 
   window.addEventListener('keydown', (e) => {
-    if (!inGameplay || isModalOpen()) return;
+    if (!inGameplay || isBlockingModalOpen()) return;
 
     if (e.code === 'Escape' || e.code === 'KeyP') {
       if (e.repeat) return;
+      if (!statsViewOverlay.classList.contains('hidden')) {
+        statsViewOverlay.classList.add('hidden');
+        return;
+      }
       if (isPaused) {
         resumeGame();
       } else {
@@ -964,7 +961,7 @@ async function bootstrap(): Promise<void> {
       return;
     }
 
-    if (isPaused) return;
+    if (isPaused || levelUpUpgradeActive) return;
 
     if (e.repeat && e.code === 'KeyR') {
       return;

@@ -4,6 +4,13 @@ Version format: **`Ver.X-Y-Z`** (`X` = Major update, `Y` = Minor feature update,
 
 ---
 
+## Ver.2-1-0 (2026-12-17) — Minor Update (Crossroad Shopping District & Level/EXP System)
+- **New 500×500 Reusable Map Asset — 「十字商店街」 (`crossroad_shopping_district`)**: Built an expansive 500×500-unit urban shopping district centered on a four-way zebra crosswalk intersection with straight N/S/E/W avenues, rows of Japanese shops/awnings/lanterns/signs (`THREE.InstancedMesh`), traversable narrow alleys weaving through all four city quadrants, and an O(1) `SpatialObstacleGrid` registered in `MapRegistry.ts` for reuse across future modes.
+- **Level & EXP System (Score Removed)**: Removed Score completely; top-right HUD now displays Miyo's **Level & EXP progress bar**. Weak enemies (`Trinity Mob`, `20 XP`) yield low EXP while strong bosses (`Sunaookami Shiroko`, `120 XP`) yield high EXP via an extensible `EnemyTier` profile system.
+- **Automatic Level-Up Upgrade Panel (+5 SP)**: Every level-up automatically pauses combat, awards `+5` Skill Points, and pops up the Character Upgrade modal; confirming saves & immediately resumes battle. Result screen no longer shows an Upgrade button and only appears when the single continuous Survivor run ends.
+- **Pause Screen "View Stats" (`查看能力`)**: Inserted a 4th fluorescent-green button (`查看能力`) between `回到遊戲` and `重新開局`, opening a read-only stats modal displaying Miyo's current Level/EXP, unspent Skill Points, and all 9 stats (upgrades occur only on level-up).
+- **Single-Map Survivor Flow & Crowd Performance**: Abolished multi-stage select & branching screens in favor of one continuous 5-wave escalating Survivor run across the 500×500 Crossroad Shopping District, with enemy blob shadows and distance Animation LOD for smooth mobile framerates.
+
 ## Ver.2-0-1 (2026-12-17) — Bugfix
 - **Fixed Auto-Fire Blocked During Movement**: Previously holding the left joystick to walk/dodge cancelled `attack_start`/`attack_delay` and skipped auto-fire until the player completely stopped (often behind an obstacle). Now Miyo automatically engages any reinforcement enemy in `maxRange` even while moving/kiting, firing reliably in the open or point-blank while letting the player run with `Move_Ing` during `attack_delay` cooldown.
 - **Continuous 360° Right Camera Joystick**: Converted the bottom-right camera circle from a finite swipe pad to a continuous analog joystick — holding left or right keeps rotating the camera smoothly 360° until released.

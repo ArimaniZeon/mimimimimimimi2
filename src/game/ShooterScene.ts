@@ -5,22 +5,19 @@ import type { ViewportMetrics } from '../core/OrientationManager';
 import {
   computeMiyoStats,
   createDefaultUpgradeLevels,
-  ENEMY_STATS_BY_ID,
-  getSkillPointsForRank,
+  ENEMY_PROFILES_BY_ID,
   resolveHitDamage,
   type CombatantStats,
   type EnemyArchetypeId,
 } from '../core/CombatStats';
 import {
-  getStageById,
-  type StageDefinition,
-  type WaveEnemySpawn,
-} from '../core/StageRegistry';
+  CROSSROAD_SURVIVOR_RUN,
+  type SpawnDirection,
+  type SurvivorRunDefinition,
+} from '../core/SurvivorRunConfig';
 import type { LoadedCharacter } from './ModelLoader';
-import {
-  buildJapaneseStreetMap,
-  type StreetMapData,
-} from './JapaneseStreetMap';
+import type { ArenaMapData } from './maps/CrossroadShoppingDistrictMap';
+import { createArenaMap } from './maps/MapRegistry';
 
 export type SceneMode = 'title' | 'playing' | 'result';
 export type ResultRank = 'victory' | 'mediocre' | 'defeat';
@@ -41,26 +38,27 @@ export interface CombatFeedbackEvent {
   maxRange?: number;
 }
 
-export interface StageResultSummary {
-  stageId: string;
+export interface RunResultSummary {
+  mapId: string;
   rank: ResultRank;
-  score: number;
-  hits: number;
+  kills: number;
+  elapsedSec: number;
   hp: number;
   maxHp: number;
-  earnedSkillPoints: number;
 }
 
 export interface ShooterStateSnapshot {
-  score: number;
-  hits: number;
+  kills: number;
+  elapsedSec: number;
+  hp: number;
   ammo: number;
+  waveIndex: number;
 }
 
 export interface ShooterCallbacks {
   onAmmoChange: (ammo: number, maxAmmo: number, reloading: boolean, coolingDown: boolean) => void;
   onHpChange: (hp: number, maxHp: number) => void;
-  onScoreChange: (score: number, hits: number) => void;
+  onEnemyKilled: (enemyId: EnemyArchetypeId, xpReward: number, totalKills: number) => void;
   onShotFired: () => void;
   onEnemyShotFired: () => void;
   onWaveStart: (waveNumber: number, totalWaves: number, bannerKey?: string) => void;
@@ -68,7 +66,7 @@ export interface ShooterCallbacks {
   onPlayerDamaged: (hp: number, maxHp: number) => void;
   onReloadStart: () => void;
   onReloadComplete: (ammo: number, maxAmmo: number) => void;
-  onStageFinished: (summary: StageResultSummary) => void;
+  onRunFinished: (summary: RunResultSummary) => void;
 }
 
 type ActionPhase =
@@ -100,6 +98,7 @@ interface TracerBeam {
 interface EnemyRuntime {
   uid: number;
   archetypeId: EnemyArchetypeId;
+  xpReward: number;
   anchor: THREE.Group;
   hitbox: THREE.Mesh;
   character: LoadedCharacter | null;
@@ -115,11 +114,15 @@ interface EnemyRuntime {
   decisionTimer: number;
   moveGoal: THREE.Vector3 | null;
   strafeSign: number;
+  animAccumDt: number;
   removed: boolean;
 }
 
 interface PendingEnemySpawn {
-  spec: WaveEnemySpawn;
+  enemyId: EnemyArchetypeId;
+  direction: SpawnDirection;
+  minDist: number;
+  maxDist: number;
   remainingSec: number;
 }
 
@@ -144,15 +147,19 @@ export class ShooterScene {
   private camera: THREE.PerspectiveCamera;
   private clock = new THREE.Clock();
 
-  private streetMap: StreetMapData;
+  private arenaMap: ArenaMapData;
+  private sunLight: THREE.DirectionalLight | null = null;
+  private blobShadowGeo: THREE.CircleGeometry;
+  private blobShadowMat: THREE.MeshBasicMaterial;
   private playerAnchor = new THREE.Group();
   private activeCharacter: LoadedCharacter | null = null;
   private targetLockRing: THREE.Mesh;
 
-  // Multi-enemy & Wave Management
-  private currentStage: StageDefinition = getStageById('stage-1');
+  // Multi-enemy & Survivor Wave Management
+  private currentRun: SurvivorRunDefinition = CROSSROAD_SURVIVOR_RUN;
   private currentWaveIndex = 0;
   private nextEnemyUid = 1;
+  private animFrameCounter = 0;
   private enemies: EnemyRuntime[] = [];
   private pendingSpawns: PendingEnemySpawn[] = [];
   private enemySpawner: ((enemyId: EnemyArchetypeId) => LoadedCharacter | null) | null = null;
@@ -168,7 +175,7 @@ export class ShooterScene {
   private cameraYaw = 0;
   private cameraPitch = -0.22;
   private characterFacingYaw = 0;
-  private smoothCamPos = new THREE.Vector3(0, 2.4, 9.6);
+  private smoothCamPos = new THREE.Vector3(0, 2.4, 4.2);
   private smoothLookAt = new THREE.Vector3(0, 1.0, 0);
   private currentFov = 56;
   private inputBlocked = false;
@@ -186,12 +193,12 @@ export class ShooterScene {
   private idleTimer = 0;
   private lockedTargetUid = -1;
 
-  // Player Dynamic Stats (driven by Upgrade System)
+  // Player Dynamic Stats & Survivor Run Counters (No Score)
   private playerStats: CombatantStats = computeMiyoStats(createDefaultUpgradeLevels());
   private ammo = this.playerStats.maxAmmo;
   private hp = this.playerStats.maxHp;
-  private score = 0;
-  private hits = 0;
+  private kills = 0;
+  private elapsedSec = 0;
 
   // Pointer Look (Camera rotation ONLY — no manual shooting on click)
   private isDragging = false;
@@ -206,9 +213,9 @@ export class ShooterScene {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x223047);
-    this.scene.fog = new THREE.Fog(0x223047, 28, 86);
+    this.scene.fog = new THREE.Fog(0x223047, 48, 155);
 
-    this.camera = new THREE.PerspectiveCamera(56, 16 / 9, 0.1, 145);
+    this.camera = new THREE.PerspectiveCamera(56, 16 / 9, 0.1, 185);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -217,11 +224,21 @@ export class ShooterScene {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.container.appendChild(this.renderer.domElement);
 
-    this.setupLighting();
-    this.streetMap = buildJapaneseStreetMap();
-    this.scene.add(this.streetMap.root);
+    // Lightweight blob shadow shared by all enemy clones for smooth 60 FPS mobile crowds
+    this.blobShadowGeo = new THREE.CircleGeometry(0.42, 14);
+    this.blobShadowGeo.rotateX(-Math.PI / 2);
+    this.blobShadowMat = new THREE.MeshBasicMaterial({
+      color: 0x0b0f18,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+    });
 
-    this.playerAnchor.position.set(0, 0, 5.5);
+    this.setupLighting();
+    this.arenaMap = createArenaMap(CROSSROAD_SURVIVOR_RUN.mapId);
+    this.scene.add(this.arenaMap.root);
+
+    this.playerAnchor.position.set(0, 0, 0);
     this.scene.add(this.playerAnchor);
 
     // Fluorescent mint-green target lock ring placed under Miyo's auto-aimed closest enemy
@@ -256,6 +273,8 @@ export class ShooterScene {
   destroy(): void {
     window.cancelAnimationFrame(this.rafId);
     this.clearAllEnemies();
+    this.blobShadowGeo.dispose();
+    this.blobShadowMat.dispose();
     this.renderer.dispose();
   }
 
@@ -324,7 +343,7 @@ export class ShooterScene {
       this.clearAllEnemies();
       this.targetLockRing.visible = false;
       this.phase = 'idle';
-      this.playerAnchor.position.set(0, 0, 5.5);
+      this.playerAnchor.position.set(0, 0, 0);
       this.playerAnchor.rotation.set(0, 0, 0);
       this.characterFacingYaw = 0;
       this.activeCharacter?.animator?.playClip('Victory_Start', { loop: true, fadeSec: 0.2 });
@@ -335,7 +354,7 @@ export class ShooterScene {
       this.clearProjectiles();
       this.clearAllEnemies();
       this.targetLockRing.visible = false;
-      this.playerAnchor.position.set(0, 0, 5.5);
+      this.playerAnchor.position.set(0, 0, 0);
       this.playerAnchor.rotation.set(0, 0, 0);
       this.characterFacingYaw = 0;
       this.resultRank = rank ?? 'victory';
@@ -356,22 +375,37 @@ export class ShooterScene {
     }
   }
 
-  startStage(stage: StageDefinition, initial?: Partial<ShooterStateSnapshot>): void {
-    this.currentStage = stage;
-    this.currentWaveIndex = 0;
+  startSurvivorRun(
+    run: SurvivorRunDefinition = CROSSROAD_SURVIVOR_RUN,
+    initial?: Partial<ShooterStateSnapshot>,
+  ): void {
+    this.currentRun = run;
+    const startWaveIdx = Math.max(
+      0,
+      Math.min(run.waves.length - 1, initial?.waveIndex ?? 0),
+    );
+    this.currentWaveIndex = startWaveIdx;
 
-    this.score = initial?.score ?? 0;
-    this.hits = initial?.hits ?? 0;
-    this.hp = this.playerStats.maxHp;
-    this.ammo = Math.max(0, Math.min(this.playerStats.maxAmmo, initial?.ammo ?? this.playerStats.maxAmmo));
+    this.kills = Math.max(0, initial?.kills ?? 0);
+    this.elapsedSec = Math.max(0, initial?.elapsedSec ?? 0);
+    this.hp = Math.max(
+      1,
+      Math.min(this.playerStats.maxHp, initial?.hp ?? this.playerStats.maxHp),
+    );
+    this.ammo = Math.max(
+      0,
+      Math.min(this.playerStats.maxAmmo, initial?.ammo ?? this.playerStats.maxAmmo),
+    );
     this.shotFiredThisPhase = false;
     this.idleTimer = 0;
     this.lockedTargetUid = -1;
     this.cameraYaw = 0;
     this.cameraPitch = -0.22;
     this.characterFacingYaw = 0;
-    this.playerAnchor.position.set(stage.playerSpawn.x, 0, stage.playerSpawn.z);
+    this.playerAnchor.position.set(run.playerSpawn.x, 0, run.playerSpawn.z);
     this.playerAnchor.rotation.set(0, 0, 0);
+    this.smoothCamPos.set(run.playerSpawn.x, 2.4, run.playerSpawn.z + 4.2);
+    this.smoothLookAt.set(run.playerSpawn.x, 1.0, run.playerSpawn.z);
 
     this.clearProjectiles();
     this.clearAllEnemies();
@@ -379,19 +413,17 @@ export class ShooterScene {
     this.enterPhase('idle');
     this.emitHudState();
 
-    // Begin Wave 1 simultaneously with Miyo!
-    this.startWave(0);
-  }
-
-  getCurrentStageId(): string {
-    return this.currentStage.id;
+    // Begin active wave immediately on the Crossroad Shopping District!
+    this.startWave(startWaveIdx);
   }
 
   getStateSnapshot(): ShooterStateSnapshot {
     return {
-      score: this.score,
-      hits: this.hits,
+      kills: this.kills,
+      elapsedSec: this.elapsedSec,
+      hp: this.hp,
       ammo: this.ammo,
+      waveIndex: this.currentWaveIndex,
     };
   }
 
@@ -466,57 +498,124 @@ export class ShooterScene {
   }
 
   // =========================================================================
-  // Wave Spawning & Multi-Enemy Lifecycle
+  // Survivor Wave Spawning & Multi-Enemy Lifecycle (500x500 Crossroad District)
   // =========================================================================
   private startWave(waveIndex: number): void {
-    const wave = this.currentStage.waves[waveIndex];
+    const wave = this.currentRun.waves[waveIndex];
     if (!wave) return;
 
     this.currentWaveIndex = waveIndex;
     this.pendingSpawns = [];
 
-    for (const spawn of wave.spawns) {
-      const delay = Math.max(0, spawn.delaySec ?? 0);
-      if (delay <= 0.001) {
-        this.spawnEnemyFromSpec(spawn);
-      } else {
-        this.pendingSpawns.push({ spec: spawn, remainingSec: delay });
+    for (const entry of wave.entries) {
+      for (let i = 0; i < entry.count; i += 1) {
+        const delay = Math.max(0, entry.initialDelaySec + i * entry.staggerSec);
+        if (delay <= 0.001) {
+          this.spawnEnemyDynamic(entry.enemyId, entry.direction, entry.minDist, entry.maxDist);
+        } else {
+          this.pendingSpawns.push({
+            enemyId: entry.enemyId,
+            direction: entry.direction,
+            minDist: entry.minDist,
+            maxDist: entry.maxDist,
+            remainingSec: delay,
+          });
+        }
       }
     }
 
-    this.callbacks.onWaveStart(wave.waveNumber, this.currentStage.waves.length, wave.bannerKey);
+    this.callbacks.onWaveStart(wave.waveNumber, this.currentRun.waves.length, wave.bannerKey);
   }
 
-  private spawnEnemyFromSpec(spec: WaveEnemySpawn): void {
-    const uid = this.nextEnemyUid++;
-    const stats = { ...ENEMY_STATS_BY_ID[spec.enemyId] };
+  private findValidSpawnPosition(
+    direction: SpawnDirection,
+    minDist: number,
+    maxDist: number,
+  ): { x: number; z: number } {
+    const px = this.playerAnchor.position.x;
+    const pz = this.playerAnchor.position.z;
+    const b = this.arenaMap.bounds;
 
-    let spawnX = spec.x;
-    let spawnZ = spec.z;
-    if (spec.spawnAt === 'far_end') {
-      const northEndZ = -46;
-      const southEndZ = 17.5;
-      const playerZ = this.playerAnchor.position.z;
-      spawnZ =
-        Math.abs(playerZ - northEndZ) >= Math.abs(playerZ - southEndZ)
-          ? northEndZ
-          : southEndZ;
+    const isClear = (x: number, z: number): boolean => {
+      if (x < b.minX + 3 || x > b.maxX - 3 || z < b.minZ + 3 || z > b.maxZ - 3) return false;
+      if (Math.hypot(x - px, z - pz) < 15) return false;
+      if (this.arenaMap.grid.collidesAt(x, z, 1.15)) return false;
+      for (const existing of this.enemies) {
+        if (existing.phase === 'death') continue;
+        if (Math.hypot(existing.anchor.position.x - x, existing.anchor.position.z - z) < 1.6) {
+          return false;
+        }
+      }
+      return true;
+    };
+
+    const pickAngle = (dir: SpawnDirection): number => {
+      const spread = 0.62; // ~35 degrees around avenue axis
+      switch (dir) {
+        case 'north':
+          return -Math.PI / 2 + (Math.random() - 0.5) * spread * 2;
+        case 'south':
+          return Math.PI / 2 + (Math.random() - 0.5) * spread * 2;
+        case 'east':
+          return (Math.random() - 0.5) * spread * 2;
+        case 'west':
+          return Math.PI + (Math.random() - 0.5) * spread * 2;
+        default:
+          return Math.random() * Math.PI * 2;
+      }
+    };
+
+    // Pass 1: Preferred direction cone on open avenues/alleys
+    for (let attempt = 0; attempt < 28; attempt += 1) {
+      const angle = pickAngle(direction);
+      const dist = minDist + Math.random() * Math.max(1, maxDist - minDist);
+      const cx = px + Math.cos(angle) * dist;
+      const cz = pz + Math.sin(angle) * dist;
+      if (isClear(cx, cz)) return { x: cx, z: cz };
     }
+
+    // Pass 2: Full 360-degree search around Miyo
+    for (let attempt = 0; attempt < 36; attempt += 1) {
+      const angle = (attempt / 36) * Math.PI * 2 + Math.random() * 0.15;
+      const dist = minDist + Math.random() * Math.max(1, maxDist - minDist);
+      const cx = px + Math.cos(angle) * dist;
+      const cz = pz + Math.sin(angle) * dist;
+      if (isClear(cx, cz)) return { x: cx, z: cz };
+    }
+
+    // Pass 3: Guaranteed fallback along central N/S or E/W motorway
+    const fallbackDist = Math.max(22, minDist);
+    const candidates = [
+      { x: 0, z: THREE.MathUtils.clamp(pz - fallbackDist, b.minZ + 6, b.maxZ - 6) },
+      { x: 0, z: THREE.MathUtils.clamp(pz + fallbackDist, b.minZ + 6, b.maxZ - 6) },
+      { x: THREE.MathUtils.clamp(px + fallbackDist, b.minX + 6, b.maxX - 6), z: 0 },
+      { x: THREE.MathUtils.clamp(px - fallbackDist, b.minX + 6, b.maxX - 6), z: 0 },
+    ];
+    for (const c of candidates) {
+      if (!this.arenaMap.grid.collidesAt(c.x, c.z, 0.8)) return c;
+    }
+    return { x: 0, z: -26 };
+  }
+
+  private spawnEnemyDynamic(
+    enemyId: EnemyArchetypeId,
+    direction: SpawnDirection,
+    minDist: number,
+    maxDist: number,
+  ): void {
+    const uid = this.nextEnemyUid++;
+    const profile = ENEMY_PROFILES_BY_ID[enemyId];
+    const stats = { ...profile.stats };
+    const pos = this.findValidSpawnPosition(direction, minDist, maxDist);
 
     const anchor = new THREE.Group();
-    anchor.name = `enemy:${spec.enemyId}:${uid}`;
-    anchor.position.set(spawnX, 0, spawnZ);
+    anchor.name = `enemy:${enemyId}:${uid}`;
+    anchor.position.set(pos.x, 0, pos.z);
 
-    for (const existing of this.enemies) {
-      if (existing.phase === 'death') continue;
-      if (existing.anchor.position.distanceTo(anchor.position) < 1.1) {
-        anchor.position.x = THREE.MathUtils.clamp(
-          anchor.position.x + (uid % 2 === 0 ? 1.3 : -1.3),
-          this.streetMap.bounds.minX + 1.2,
-          this.streetMap.bounds.maxX - 1.2,
-        );
-      }
-    }
+    // Lightweight blob shadow under each enemy (zero GPU shadow-pass cost!)
+    const shadowDisc = new THREE.Mesh(this.blobShadowGeo, this.blobShadowMat);
+    shadowDisc.position.set(0, 0.03, 0);
+    anchor.add(shadowDisc);
 
     const hitboxMat = new THREE.MeshBasicMaterial({
       visible: true,
@@ -530,7 +629,7 @@ export class ShooterScene {
     hitbox.userData.enemyUid = uid;
     anchor.add(hitbox);
 
-    const character = this.enemySpawner ? this.enemySpawner(spec.enemyId) : null;
+    const character = this.enemySpawner ? this.enemySpawner(enemyId) : null;
     if (character) {
       anchor.add(character.root);
     }
@@ -545,7 +644,8 @@ export class ShooterScene {
 
     const runtime: EnemyRuntime = {
       uid,
-      archetypeId: spec.enemyId,
+      archetypeId: enemyId,
+      xpReward: profile.xpReward,
       anchor,
       hitbox,
       character,
@@ -558,9 +658,10 @@ export class ShooterScene {
       shotFiredThisPhase: false,
       bufferedNextShot: false,
       burstRemaining: 0,
-      decisionTimer: spec.spawnAt === 'far_end' ? 0.08 : 0.4 + Math.random() * 0.4,
+      decisionTimer: 0.12 + Math.random() * 0.25,
       moveGoal: null,
       strafeSign: uid % 2 === 0 ? 1 : -1,
+      animAccumDt: 0,
       removed: false,
     };
 
@@ -842,10 +943,20 @@ export class ShooterScene {
       return;
     }
 
+    this.animFrameCounter += 1;
     const elapsed = this.clock.elapsedTime;
 
     if (this.sceneMode === 'playing') {
+      this.elapsedSec += dt;
       this.updateGameplay(dt, elapsed);
+    }
+
+    // Keep shadow frustum centered around Miyo as she roams the 500x500 city
+    if (this.sunLight) {
+      const p = this.playerAnchor.position;
+      this.sunLight.position.set(p.x + 14, 24, p.z + 12);
+      this.sunLight.target.position.set(p.x, 0, p.z);
+      this.sunLight.target.updateMatrixWorld();
     }
 
     if (this.activeCharacter?.animator) {
@@ -857,8 +968,16 @@ export class ShooterScene {
       }
     }
 
+    // Animation LOD: update far enemies (>30u) at half frame rate with accumulated dt
+    const pPos = this.playerAnchor.position;
     for (const enemy of this.enemies) {
-      enemy.character?.animator?.update(dt);
+      if (!enemy.character?.animator) continue;
+      enemy.animAccumDt += dt;
+      const distSq = pPos.distanceToSquared(enemy.anchor.position);
+      if (distSq <= 900 || ((this.animFrameCounter + enemy.uid) & 1) === 0) {
+        enemy.character.animator.update(enemy.animAccumDt);
+        enemy.animAccumDt = 0;
+      }
     }
 
     this.updateTracers(dt);
@@ -908,7 +1027,7 @@ export class ShooterScene {
     if (this.phase === 'death') {
       this.phaseTimer -= dt;
       if (this.phaseTimer <= 0) {
-        this.finishStage('defeat');
+        this.finishRun('defeat');
       }
       return;
     }
@@ -1203,20 +1322,17 @@ export class ShooterScene {
     }
 
     e.hp = Math.max(0, e.hp - res.damage);
-    this.hits += 1;
-    this.score += res.damage * 10 + (res.crit ? 50 : 0);
-    this.callbacks.onScoreChange(this.score, this.hits);
     this.triggerHaptic(res.crit ? ImpactStyle.Heavy : ImpactStyle.Medium);
 
     const kind: CombatFeedbackKind = res.crit ? 'crit' : res.guarded ? 'guard' : 'hit';
     this.callbacks.onCombatFeedback({ target: 'enemy', kind, damage: res.damage });
 
     if (e.hp <= 0) {
-      this.score += 100;
-      this.callbacks.onScoreChange(this.score, this.hits);
+      this.kills += 1;
       e.bufferedNextShot = false;
       e.burstRemaining = 0;
       this.enterEnemyPhase(e, 'death');
+      this.callbacks.onEnemyKilled(e.archetypeId, e.xpReward, this.kills);
     }
   }
 
@@ -1229,7 +1345,12 @@ export class ShooterScene {
       pending.remainingSec -= dt;
       if (pending.remainingSec <= 0) {
         this.pendingSpawns.splice(i, 1);
-        this.spawnEnemyFromSpec(pending.spec);
+        this.spawnEnemyDynamic(
+          pending.enemyId,
+          pending.direction,
+          pending.minDist,
+          pending.maxDist,
+        );
       }
     }
 
@@ -1247,12 +1368,12 @@ export class ShooterScene {
       this.enemies.length === 0 &&
       this.pendingSpawns.length === 0
     ) {
-      if (this.currentWaveIndex + 1 < this.currentStage.waves.length) {
+      if (this.currentWaveIndex + 1 < this.currentRun.waves.length) {
         this.startWave(this.currentWaveIndex + 1);
       } else {
         const hpRatio = this.hp / Math.max(1, this.playerStats.maxHp);
         const rank: ResultRank = hpRatio > 0.5 ? 'victory' : 'mediocre';
-        this.finishStage(rank);
+        this.finishRun(rank);
       }
     }
   }
@@ -1395,20 +1516,14 @@ export class ShooterScene {
 
       const movedDist = Math.hypot(e.anchor.position.x - prevX, e.anchor.position.z - prevZ);
       if (movedDist < 0.004) {
+        // Steer cleanly around building corners in the 500x500 city
         e.strafeSign *= -1;
-        const sidestepX = THREE.MathUtils.clamp(
-          e.anchor.position.x + e.strafeSign * 2.8,
-          this.streetMap.bounds.minX + 1.2,
-          this.streetMap.bounds.maxX - 1.2,
-        );
+        const perp = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(e.strafeSign * 4.5);
+        const b = this.arenaMap.bounds;
         e.moveGoal = new THREE.Vector3(
-          sidestepX,
+          THREE.MathUtils.clamp(e.anchor.position.x + perp.x, b.minX + 2, b.maxX - 2),
           0,
-          THREE.MathUtils.clamp(
-            e.anchor.position.z + Math.sign(toPlayer.z || 1) * 1.6,
-            this.streetMap.bounds.minZ + 1.5,
-            this.streetMap.bounds.maxZ - 1.5,
-          ),
+          THREE.MathUtils.clamp(e.anchor.position.z + perp.z, b.minZ + 2, b.maxZ - 2),
         );
         return;
       }
@@ -1432,22 +1547,19 @@ export class ShooterScene {
 
     // Advance toward Miyo until within enemy maxRange (20 units)
     if (distToPlayer > e.stats.maxRange - 1.2) {
-      const approachDist = Math.min(distToPlayer - 11.0, 8.5);
+      const approachDist = Math.min(distToPlayer - 11.0, 9.5);
       const dir = toPlayer.clone().normalize();
       const lateral = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(
-        e.strafeSign * (1.2 + Math.random() * 1.4),
+        e.strafeSign * (1.2 + Math.random() * 1.6),
       );
       e.strafeSign *= -1;
       const goal = e.anchor.position
         .clone()
-        .addScaledVector(dir, Math.max(3.5, approachDist))
+        .addScaledVector(dir, Math.max(4.0, approachDist))
         .add(lateral);
-      goal.x = THREE.MathUtils.clamp(goal.x, -5.8, 5.8);
-      goal.z = THREE.MathUtils.clamp(
-        goal.z,
-        this.streetMap.bounds.minZ + 2,
-        this.streetMap.bounds.maxZ - 2,
-      );
+      const b = this.arenaMap.bounds;
+      goal.x = THREE.MathUtils.clamp(goal.x, b.minX + 2, b.maxX - 2);
+      goal.z = THREE.MathUtils.clamp(goal.z, b.minZ + 2, b.maxZ - 2);
       e.moveGoal = goal;
       this.enterEnemyPhase(e, 'move');
       return;
@@ -1460,16 +1572,9 @@ export class ShooterScene {
         .normalize()
         .multiplyScalar(e.strafeSign * (2.4 + Math.random() * 2.0));
       const candidate = e.anchor.position.clone().add(strafeOffset);
-      candidate.x = THREE.MathUtils.clamp(
-        candidate.x,
-        this.streetMap.bounds.minX + 1,
-        this.streetMap.bounds.maxX - 1,
-      );
-      candidate.z = THREE.MathUtils.clamp(
-        candidate.z,
-        this.streetMap.bounds.minZ + 1,
-        this.streetMap.bounds.maxZ - 1,
-      );
+      const b = this.arenaMap.bounds;
+      candidate.x = THREE.MathUtils.clamp(candidate.x, b.minX + 1.5, b.maxX - 1.5);
+      candidate.z = THREE.MathUtils.clamp(candidate.z, b.minZ + 1.5, b.maxZ - 1.5);
       e.moveGoal = candidate;
       this.enterEnemyPhase(e, 'move');
       return;
@@ -1583,44 +1688,11 @@ export class ShooterScene {
     dir: THREE.Vector3,
     maxDist: number,
   ): number | null {
-    let closest: number | null = null;
-    const hitPt = new THREE.Vector3();
-
-    for (const obstacle of this.streetMap.covers) {
-      const box = new THREE.Box3(
-        new THREE.Vector3(
-          obstacle.center.x - obstacle.halfWidth,
-          0,
-          obstacle.center.z - obstacle.halfDepth,
-        ),
-        new THREE.Vector3(
-          obstacle.center.x + obstacle.halfWidth,
-          obstacle.height,
-          obstacle.center.z + obstacle.halfDepth,
-        ),
-      );
-      const ray = new THREE.Ray(origin, dir);
-      if (ray.intersectBox(box, hitPt)) {
-        const d = origin.distanceTo(hitPt);
-        if (d > 0.25 && d < maxDist && (closest === null || d < closest)) {
-          closest = d;
-        }
-      }
-    }
-    return closest;
+    return this.arenaMap.grid.intersectRay(origin, dir, maxDist);
   }
 
   private boltHitsObstacle(pos: THREE.Vector3): boolean {
-    for (const obstacle of this.streetMap.covers) {
-      if (
-        pos.y <= obstacle.height + 0.08 &&
-        Math.abs(pos.x - obstacle.center.x) <= obstacle.halfWidth + 0.1 &&
-        Math.abs(pos.z - obstacle.center.z) <= obstacle.halfDepth + 0.1
-      ) {
-        return true;
-      }
-    }
-    return false;
+    return this.arenaMap.grid.pointHitsObstacle(pos);
   }
 
   private removeEnemyBolt(index: number): void {
@@ -1631,18 +1703,20 @@ export class ShooterScene {
     this.enemyBolts.splice(index, 1);
   }
 
-  private finishStage(rank: ResultRank): void {
-    const earnedSkillPoints = getSkillPointsForRank(rank);
-    const stageId = this.currentStage.id;
+  private finishRun(rank: ResultRank): void {
+    const mapId = this.arenaMap.id;
+    const kills = this.kills;
+    const elapsedSec = this.elapsedSec;
+    const hp = this.hp;
+    const maxHp = this.playerStats.maxHp;
     this.setSceneMode('result', rank);
-    this.callbacks.onStageFinished({
-      stageId,
+    this.callbacks.onRunFinished({
+      mapId,
       rank,
-      score: this.score,
-      hits: this.hits,
-      hp: this.hp,
-      maxHp: this.playerStats.maxHp,
-      earnedSkillPoints,
+      kills,
+      elapsedSec,
+      hp,
+      maxHp,
     });
   }
 
@@ -1691,11 +1765,10 @@ export class ShooterScene {
   private emitHudState(): void {
     this.emitAmmoState();
     this.callbacks.onHpChange(this.hp, this.playerStats.maxHp);
-    this.callbacks.onScoreChange(this.score, this.hits);
   }
 
   private moveActorWithCollision(pos: THREE.Vector3, targetX: number, targetZ: number, radius: number): void {
-    const b = this.streetMap.bounds;
+    const b = this.arenaMap.bounds;
     const clampedX = THREE.MathUtils.clamp(targetX, b.minX, b.maxX);
     const clampedZ = THREE.MathUtils.clamp(targetZ, b.minZ, b.maxZ);
 
@@ -1708,17 +1781,7 @@ export class ShooterScene {
   }
 
   private collidesAt(x: number, z: number, radius: number): boolean {
-    for (const c of this.streetMap.colliders) {
-      if (
-        x + radius > c.minX &&
-        x - radius < c.maxX &&
-        z + radius > c.minZ &&
-        z - radius < c.maxZ
-      ) {
-        return true;
-      }
-    }
-    return false;
+    return this.arenaMap.grid.collidesAt(x, z, radius);
   }
 
   private updateShowcaseCamera(elapsed: number): void {
@@ -1820,18 +1883,14 @@ export class ShooterScene {
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.camera.near = 1;
-    sun.shadow.camera.far = 90;
-    sun.shadow.camera.left = -28;
-    sun.shadow.camera.right = 28;
-    sun.shadow.camera.top = 28;
-    sun.shadow.camera.bottom = -42;
+    sun.shadow.camera.far = 75;
+    sun.shadow.camera.left = -20;
+    sun.shadow.camera.right = 20;
+    sun.shadow.camera.top = 20;
+    sun.shadow.camera.bottom = -20;
     this.scene.add(sun);
-
-    for (const z of [6, -12, -30]) {
-      const lamp = new THREE.PointLight(0xffcf88, 3.2, 18, 1.4);
-      lamp.position.set(0, 5.2, z);
-      this.scene.add(lamp);
-    }
+    this.scene.add(sun.target);
+    this.sunLight = sun;
   }
 
   private bindPointerControls(): void {

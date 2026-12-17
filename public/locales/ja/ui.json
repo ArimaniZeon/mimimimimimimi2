@@ -23,7 +23,8 @@
     "landscape": "横画面",
     "targetsHit": "命中数: {{count}}",
     "coverPrompt": "C キーまたは青い遮蔽ボタンで遮蔽物に隠れる",
-    "controlsHint": "WASD 移動 · ドラッグで視点回転 · 射程内自動照準＆自動射撃 · R リロード · Esc 一時停止"
+    "controlsHint": "WASD 移動 · ドラッグで視点回転 · 射程内自動照準＆自動射撃 · R リロード · Esc 一時停止",
+    "level": "LV."
   },
   "buttons": {
     "fire": "射撃",
@@ -45,18 +46,22 @@
   },
   "pause": {
     "resume": "ゲームに戻る",
-    "restart": "やり直す",
-    "returnTitle": "タイトルへ戻る"
+    "restart": "最初からやり直す",
+    "returnTitle": "タイトルへ戻る",
+    "viewStats": "ステータス確認"
   },
   "result": {
     "victoryTitle": "大勝利！",
-    "mediocreTitle": "クリア",
+    "mediocreTitle": "辛勝",
     "defeatTitle": "敗北",
     "scoreLabel": "最終スコア",
     "hitsLabel": "撃破した敵",
     "hpLabel": "残り HP",
     "spEarnedLabel": "獲得スキルポイント",
-    "spTotalLabel": "所持スキルポイント"
+    "spTotalLabel": "所持スキルポイント",
+    "levelLabel": "最終レベル",
+    "killsLabel": "撃破数",
+    "timeLabel": "生存時間"
   },
   "stageSelect": {
     "title": "ステージ選択",
@@ -81,9 +86,9 @@
     "availableSp": "残りポイント",
     "maxBadge": "MAX",
     "unitDistance": "u",
-    "saveAndProceed": "保存して進む",
+    "saveAndProceed": "確定して戦闘再開",
     "confirmTitle": "強化の保存確認",
-    "confirmMessage": "現在のポイント配分を保存してステージ選択へ進みますか？（今回消費: {{spent}} pt ／ 残り保持: {{remaining}} pt）",
+    "confirmMessage": "現在の強化内容を確定して戦闘を再開しますか？（消費：{{spent}} SP・残り保存：{{remaining}} SP）",
     "stats": {
       "hp": {
         "name": "HP（体力）",
@@ -156,6 +161,7 @@
     }
   },
   "changelog": {
+    "v2_1_0": "500×500の再利用可能マップ「十字商店街」（中央スクランブル交差点・東西南北の直線道路・路地裏）を新設。スコア制を廃止しレベル＆経験値制へ移行（レベルアップ時に+5 SPで自動強化パネル表示）、ポーズ画面に閲覧専用の「ステータス確認」を追加し、1マップ完結のサバイバー形式へ統合しました。",
     "v2_0_1": "移動・回避中に増援ウェーブへ自動射撃が発動しない不具合を修正し、正面・至近距離でも確実に自動射撃するよう改善。右下の視点パッドを長押し連続360°回転アナログスティックへ変更。",
     "v2_0_0": "3Dサバイバー風モードへ大幅刷新：遮蔽・しゃがみ・左側遮蔽ボタンを廃止し障害物を最小限に整理。射程内の最も近い敵へ自動照準＆従来モーションのまま自動射撃、自動／手動リロード、右側パッドの視点回転専用化を実装。",
     "v1_2_1": "Trinity_Mob.glb の内蔵小物によるヒットボックス0.56mズレ不具合を Bip001 基準補正で修正。遮蔽物の側面射撃判定を改善し、ステージ1第2ウェーブがプレイヤーから遠い通り端から駆け付けるよう調整。",
@@ -175,5 +181,12 @@
   },
   "modal": {
     "aboutTitle": "このゲームについて"
+  },
+  "maps": {
+    "crossroadShoppingDistrict": "十字商店街"
+  },
+  "statsView": {
+    "title": "現在のステータス — 桜井ミヨ",
+    "upgradeHint": "現在は閲覧専用です。レベルアップ時に自動で強化パネルが開き、スキルポイントを割り振れます。"
   }
 }

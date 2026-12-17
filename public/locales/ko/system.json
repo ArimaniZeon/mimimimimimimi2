@@ -7,14 +7,20 @@
     "targetHit": "명중! -{{points}}",
     "languageChanged": "언어가 {{language}}(으)로 변경되었습니다.",
     "newGameStarted": "새 게임을 시작했습니다.",
-    "gameResumed": "저장 데이터를 불러왔습니다 (점수: {{score}}).",
+    "gameResumed": "저장된 전투를 재개했습니다 (Lv. {{level}}).",
     "saveCleared": "저장 데이터가 삭제되었습니다.",
     "stageAutoSaved": "스테이지 클리어! 진행 상황이 자동 저장되었습니다.",
-    "upgradeSaved": "강화 내용이 저장되었습니다!"
+    "upgradeSaved": "강화 내용이 저장되었습니다!",
+    "levelUp": "레벨 업! Lv. {{level}} 달성 (+{{sp}} SP 획득)"
   },
   "wave": {
     "stage1Wave2": "웨이브 2 / 3 — 트리니티 학생 2명이 먼 거리 끝에서 순차로 달려오고 있습니다!",
-    "stage1Wave3": "웨이브 3 / 3 — 거리 양쪽 끝에서 트리니티 학생 3명이 동시 출현!"
+    "stage1Wave3": "웨이브 3 / 3 — 거리 양쪽 끝에서 트리니티 학생 3명이 동시 출현!",
+    "survivorWave1": "십자 상점가 — 웨이브 {{wave}} / {{total}}: 트리니티 학생 순찰대 접근 중!",
+    "survivorWave2": "웨이브 {{wave}} / {{total}} — 동서 양쪽 대로에서 적 부대 협공!",
+    "survivorWaveBoss1": "웨이브 {{wave}} / {{total}} — 경고! 강적 '스나오오카미 시로코' 상점가 출현!",
+    "survivorWave4": "웨이브 {{wave}} / {{total}} — 사방에서 대규모 적 부대 접근!",
+    "survivorWaveFinal": "최종 웨이브 {{wave}} / {{total}} — 시로코 2기 및 대부대 총공격! 끝까지 생존하세요!"
   },
   "combat": {
     "normalHit": "명중 -{{damage}}",

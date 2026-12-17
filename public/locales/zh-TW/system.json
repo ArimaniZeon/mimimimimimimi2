@@ -7,14 +7,20 @@
     "targetHit": "命中！-{{points}}",
     "languageChanged": "已切換語言為：{{language}}。",
     "newGameStarted": "已開始新遊戲。",
-    "gameResumed": "已載入存檔（分數：{{score}}）。",
+    "gameResumed": "已讀取進度，繼續戰鬥（Lv. {{level}}）。",
     "saveCleared": "已清除存檔。",
     "stageAutoSaved": "關卡完成！已自動保存存檔。",
-    "upgradeSaved": "強化配點已保存！"
+    "upgradeSaved": "強化配點已保存！",
+    "levelUp": "等級提升！達到 Lv. {{level}}（獲得 +{{sp}} 技能點）"
   },
   "wave": {
     "stage1Wave2": "第 2 / 3 波 — 兩名三一學生正從遠方街道盡頭先後跑來增援！",
-    "stage1Wave3": "第 3 / 3 波 — 街道兩端同時出現三名三一學生包夾！"
+    "stage1Wave3": "第 3 / 3 波 — 街道兩端同時出現三名三一學生包夾！",
+    "survivorWave1": "十字商店街 — 第 {{wave}} / {{total}} 波：三一學生巡邏隊接近中！",
+    "survivorWave2": "第 {{wave}} / {{total}} 波 — 東西兩側大道出現敵人包夾！",
+    "survivorWaveBoss1": "第 {{wave}} / {{total}} 波 — 警報！強敵「砂狼白子」現身商店街！",
+    "survivorWave4": "第 {{wave}} / {{total}} 波 — 四面八方大批敵軍逼近！",
+    "survivorWaveFinal": "最終波 {{wave}} / {{total}} — 雙白子與大批部隊總攻！撐到最後即獲勝！"
   },
   "combat": {
     "normalHit": "命中 -{{damage}}",

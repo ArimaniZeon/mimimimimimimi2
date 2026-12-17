@@ -23,7 +23,8 @@
     "landscape": "가로 화면",
     "targetsHit": "명중 횟수: {{count}}",
     "coverPrompt": "C 키 또는 파란 엄폐 버튼으로 엄폐물 뒤에 숨기",
-    "controlsHint": "WASD 이동 · 드래그로 시점 회전 · 사거리 내 자동 조준/사격 · R 수동 재장전 · Esc 일시정지"
+    "controlsHint": "WASD 이동 · 드래그로 시점 회전 · 사거리 내 자동 조준/사격 · R 수동 재장전 · Esc 일시정지",
+    "level": "LV."
   },
   "buttons": {
     "fire": "사격",
@@ -45,18 +46,22 @@
   },
   "pause": {
     "resume": "게임으로 돌아가기",
-    "restart": "다시 시작",
-    "returnTitle": "타이틀로 돌아가기"
+    "restart": "처음부터 다시",
+    "returnTitle": "타이틀로 돌아가기",
+    "viewStats": "능력치 보기"
   },
   "result": {
     "victoryTitle": "대승리!",
-    "mediocreTitle": "스테이지 클리어",
+    "mediocreTitle": "생존 완료",
     "defeatTitle": "패배",
     "scoreLabel": "최종 점수",
     "hitsLabel": "처치한 적",
     "hpLabel": "남은 HP",
     "spEarnedLabel": "획득 스킬 포인트",
-    "spTotalLabel": "보유 스킬 포인트"
+    "spTotalLabel": "보유 스킬 포인트",
+    "levelLabel": "최종 레벨",
+    "killsLabel": "처치한 적",
+    "timeLabel": "생존 시간"
   },
   "stageSelect": {
     "title": "스테이지 선택",
@@ -81,9 +86,9 @@
     "availableSp": "보유 포인트",
     "maxBadge": "MAX",
     "unitDistance": "u",
-    "saveAndProceed": "저장 후 이동",
+    "saveAndProceed": "확정 및 전투 재개",
     "confirmTitle": "강화 저장 확인",
-    "confirmMessage": "현재 강화 분배를 저장하고 스테이지 선택으로 이동하시겠습니까? (이번 사용: {{spent}} SP · 잔여 보관: {{remaining}} SP)",
+    "confirmMessage": "현재 능력 강화를 확정하고 전투로 복귀할까요? (사용: {{spent}} SP · 남은 포인트: {{remaining}} SP)",
     "stats": {
       "hp": {
         "name": "HP (체력)",
@@ -156,6 +161,7 @@
     }
   },
   "changelog": {
+    "v2_1_0": "500×500 재사용 가능 맵 '십자 상점가'(중앙 교차 횡단보도·동서남북 직선 도로·골목길)를 신설하고, 점수제를 폐지해 레벨/경험치 시스템(레벨업 시 +5 SP 자동 강화 팝업)으로 전환했습니다. 일시정지에 읽기 전용 '능력치 보기'를 추가하고 단일 맵 연속 서바이버 모드로 통합했습니다.",
     "v2_0_1": "이동·회피 중 증원 웨이브에 자동 사격이 발동하지 않던 문제를 수정해 정면·근접 상황에서도 안정적으로 자동 사격하도록 개선하고, 우측 하단 시점 원을 360° 연속 회전 아날로그 스틱으로 변경했습니다.",
     "v2_0_0": "3D 서바이버라이크 모드로 대규모 개편: 엄폐·앉기 동작 및 좌측 엄폐 버튼을 제거하고 거리 장애물을 최소화했습니다. 사거리 내 가장 가까운 적 자동 조준·기존 모션 자동 사격, 자동/수동 재장전, 우측 원형 시점 전용 조작을 구현했습니다.",
     "v1_2_1": "Trinity_Mob.glb 내장 소품으로 인해 히트박스가 0.56m 어긋나던 버그를 Bip001 기준 정렬로 수정하고, 엄폐 측면 사격 판정을 개선하며 스테이지 1 2웨이브가 플레이어와 먼 거리 끝에서 달려오도록 변경했습니다.",
@@ -175,5 +181,12 @@
   },
   "modal": {
     "aboutTitle": "게임 정보"
+  },
+  "maps": {
+    "crossroadShoppingDistrict": "십자 상점가"
+  },
+  "statsView": {
+    "title": "현재 능력치 — 사쿠라이 미요",
+    "upgradeHint": "현재는 열람 전용입니다. 레벨업 시 자동으로 강화 패널이 열려 스킬 포인트를 배분할 수 있습니다."
   }
 }
