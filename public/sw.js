@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mimimimi2-v2-2-2';
+const CACHE_NAME = 'mimimimi2-v2-3-0';
 const CORE_ASSETS = [
   './',
   './index.html',

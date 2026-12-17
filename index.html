@@ -260,7 +260,7 @@
             Browse only. Skill points can be allocated automatically when you level up.
           </p>
 
-          <div id="stats-view-list" class="upgrade-grid stats-view-grid"></div>
+          <div id="stats-view-list" class="upgrade-sections-scroll"></div>
 
           <div class="modal-actions">
             <button id="btn-stats-view-close" class="hud-btn primary" type="button" data-i18n="ui:buttons.close">
@@ -270,13 +270,13 @@
         </div>
       </section>
 
-      <!-- Level-Up Character Upgrade Modal (Auto-Pops on Level Up +5 SP; Draft Allocation + Confirm) -->
+      <!-- Level-Up Character Upgrade Modal (Heal HP + Character Stats + Weapon Stats) -->
       <section id="upgrade-overlay" class="overlay modal-center hidden" role="dialog" aria-modal="true">
         <div class="modal-box modal-box-wide upgrade-modal-box">
           <div class="upgrade-header">
             <div class="stats-view-title-group">
               <h2 class="modal-title upgrade-title" data-i18n="ui:upgrade.title">Character Upgrade</h2>
-              <span id="upgrade-level-pill" class="stats-level-chip">Lv. 2</span>
+              <span id="upgrade-level-pill" class="stats-level-chip">Lv. 1</span>
             </div>
             <div class="upgrade-sp-pill">
               <span data-i18n="ui:upgrade.availableSp">Available Points</span>
@@ -284,7 +284,7 @@
             </div>
           </div>
 
-          <div id="upgrade-list" class="upgrade-grid"></div>
+          <div id="upgrade-list" class="upgrade-sections-scroll"></div>
 
           <div class="modal-actions">
             <button id="btn-upgrade-confirm" class="hud-btn primary" type="button" data-i18n="ui:upgrade.saveAndProceed">
@@ -488,7 +488,7 @@
           <!-- Game Version Footer at the Very Bottom of About Modal -->
           <footer class="about-version-footer">
             <span data-i18n="ui:about.versionLabel">Version</span>
-            <strong id="about-version-number">Ver.2-2-2</strong>
+            <strong id="about-version-number">Ver.2-3-0</strong>
           </footer>
         </div>
       </section>

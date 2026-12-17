@@ -3,7 +3,7 @@
     "loading": "Loading assets...",
     "reloading": "Reloading...",
     "reloaded": "Magazine reloaded ({{ammo}} / {{maxAmmo}}).",
-    "outOfAmmo": "Out of ammo! Press Reload.",
+    "outOfAmmo": "Magazine empty! Take cover and press Reload.",
     "targetHit": "Hit! -{{points}}",
     "languageChanged": "Language switched to {{language}}.",
     "newGameStarted": "New game started.",
@@ -11,7 +11,7 @@
     "saveCleared": "Save data deleted.",
     "stageAutoSaved": "Stage cleared! Progress auto-saved.",
     "upgradeSaved": "Upgrades saved!",
-    "levelUp": "LEVEL UP! Reached Lv. {{level}} (+{{sp}} SP · HP Full!)"
+    "levelUp": "LEVEL UP! Reached Lv. {{level}} (+{{sp}} SP)"
   },
   "wave": {
     "stage1Wave2": "Wave 2 / 3 — Two Trinity Mob reinforcements are sprinting in from the far end of the street!",

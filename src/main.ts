@@ -6,16 +6,21 @@ import { SaveManager } from './core/SaveManager';
 import { SettingsManager } from './core/SettingsManager';
 import { AudioManager } from './core/AudioManager';
 import {
-  computeMiyoStats,
+  CHARACTER_ROSTER,
+  getActiveStudent,
+  type StatSection,
+} from './core/CharacterRoster';
+import {
   computeStatValue,
+  computeStudentStats,
   createDefaultUpgradeLevels,
   formatStatValue,
+  getStudentUpgradeSpecs,
   getXpRequiredForLevel,
   LEVEL_UP_SKILL_POINTS,
-  MIYO_UPGRADE_SPECS,
-  UPGRADE_SPEC_BY_KEY,
   type MiyoUpgradeLevels,
   type UpgradeStatKey,
+  type UpgradeStatSpec,
 } from './core/CombatStats';
 import { CROSSROAD_SURVIVOR_RUN } from './core/SurvivorRunConfig';
 import { GAME_VERSION } from './core/VersionInfo';
@@ -156,6 +161,17 @@ async function bootstrap(): Promise<void> {
   const audio = new AudioManager();
   audio.applySettings(settingsManager.getSettings());
 
+  // Active Student sourced directly from BlueArchiveModels/Characters.md
+  const activeStudent = getActiveStudent('miyo');
+  const activeSpecs = getStudentUpgradeSpecs(activeStudent.id);
+  const specByKey = activeSpecs.reduce(
+    (acc, spec) => {
+      acc[spec.key] = spec;
+      return acc;
+    },
+    {} as Record<UpgradeStatKey, UpgradeStatSpec>,
+  );
+
   // Active Endless Survivor Run Progression State (Starts at LV 0)
   let level = 0;
   let xp = 0;
@@ -165,6 +181,7 @@ async function bootstrap(): Promise<void> {
   // Draft Upgrade Allocation State (committed only on Confirm)
   let draftSkillPoints = 0;
   let draftUpgrades: MiyoUpgradeLevels = createDefaultUpgradeLevels();
+  let draftHealFull = false;
 
   let toastTimer = 0;
   const showToast = (message: string, durationMs = 2200) => {
@@ -323,100 +340,216 @@ async function bootstrap(): Promise<void> {
     refreshSaveUI();
   };
 
-  // Level-Up Auto-Upgrade Modal Renderer (Draft + Confirm -> Resume Battle)
+  // Level-Up Auto-Upgrade Modal Renderer (Top: Heal Full HP [1 SP], Below: Character Stats & Weapon Stats)
   const renderUpgradeModal = () => {
     upgradeLevelPill.textContent = `Lv. ${level}`;
     upgradeSpCount.textContent = String(draftSkillPoints);
     upgradeList.innerHTML = '';
-    const unitLabel = i18n.t('ui:upgrade.unitDistance');
 
-    for (const spec of MIYO_UPGRADE_SPECS) {
-      const committedLv = upgrades[spec.key];
-      const draftLv = draftUpgrades[spec.key];
-      const isMax = draftLv >= spec.maxLevel;
-      const canUndo = draftLv > committedLv;
-      const curVal = computeStatValue(spec, draftLv);
-      const nextVal = isMax ? curVal : computeStatValue(spec, draftLv + 1);
-      const pct = Math.round((draftLv / spec.maxLevel) * 100);
+    const unitLabels = {
+      distanceUnit: i18n.t('ui:upgrade.unitDistance'),
+      shotsUnit: i18n.t('ui:upgrade.unitShots'),
+    };
 
-      const card = document.createElement('div');
-      card.className = 'upgrade-item';
+    const snap = scene.getStateSnapshot();
+    const draftedMaxHp = computeStatValue(specByKey.hp, draftUpgrades.hp);
+    const currentHp = Math.min(snap.hp, draftedMaxHp);
+    const alreadyFullHp = currentHp >= draftedMaxHp;
 
-      const curText = formatStatValue(spec, curVal, unitLabel);
-      const nextText = isMax ? i18n.t('ui:upgrade.maxBadge') : `→ ${formatStatValue(spec, nextVal, unitLabel)}`;
+    // 1. Top Option: Heal to Full HP (Costs 1 SP)
+    const healCard = document.createElement('div');
+    healCard.className = `upgrade-heal-card${draftHealFull ? ' is-drafted' : ''}`;
+    const healPreview = draftHealFull
+      ? `${currentHp} / ${draftedMaxHp} → ${draftedMaxHp} / ${draftedMaxHp}`
+      : alreadyFullHp
+        ? `${currentHp} / ${draftedMaxHp} (${i18n.t('ui:upgrade.healAlreadyFull')})`
+        : `${currentHp} / ${draftedMaxHp} → ${draftedMaxHp} / ${draftedMaxHp}`;
 
-      card.innerHTML = `
-        <div class="upgrade-item-top">
-          <span class="upgrade-item-name">${i18n.t(`ui:upgrade.stats.${spec.key}.name`)}</span>
-          <span class="upgrade-item-lv">Lv.${draftLv} / ${spec.maxLevel}</span>
-        </div>
-        <p class="upgrade-item-desc">${i18n.t(`ui:upgrade.stats.${spec.key}.desc`)}</p>
-        <div class="upgrade-bar"><div class="upgrade-bar-fill" style="width:${pct}%"></div></div>
-        <div class="upgrade-item-bottom">
-          <span class="upgrade-item-val">${curText} <span class="upgrade-item-next">${nextText}</span></span>
-          <div class="upgrade-btn-group">
-            <button class="btn-upgrade-minus" type="button" ${canUndo ? '' : 'disabled'}>-1</button>
-            <button class="btn-upgrade-plus" type="button" ${
-              isMax || draftSkillPoints <= 0 ? 'disabled' : ''
-            }>${isMax ? i18n.t('ui:upgrade.maxBadge') : '+1'}</button>
+    healCard.innerHTML = `
+      <div class="upgrade-heal-info">
+        <span class="upgrade-heal-title">${i18n.t('ui:upgrade.healTitle')}</span>
+        <p class="upgrade-heal-desc">${i18n.t('ui:upgrade.healDesc')} (${healPreview})</p>
+      </div>
+      <div class="upgrade-btn-group">
+        <button class="btn-upgrade-minus btn-heal-undo" type="button" ${draftHealFull ? '' : 'disabled'}>-1</button>
+        <button class="btn-upgrade-plus btn-heal-apply" type="button" ${
+          draftHealFull || alreadyFullHp || draftSkillPoints <= 0 ? 'disabled' : ''
+        }>${draftHealFull ? i18n.t('ui:upgrade.healSelected') : '+1'}</button>
+      </div>
+    `;
+
+    healCard.querySelector<HTMLButtonElement>('.btn-heal-undo')?.addEventListener('click', () => {
+      if (!draftHealFull) return;
+      audio.playUiClick();
+      draftHealFull = false;
+      draftSkillPoints += 1;
+      renderUpgradeModal();
+    });
+
+    healCard.querySelector<HTMLButtonElement>('.btn-heal-apply')?.addEventListener('click', () => {
+      if (draftHealFull || alreadyFullHp || draftSkillPoints <= 0) return;
+      audio.playUiClick();
+      draftHealFull = true;
+      draftSkillPoints -= 1;
+      renderUpgradeModal();
+    });
+
+    upgradeList.appendChild(healCard);
+
+    // 2. Two Sections: Character Stats (角色能力) & Weapon Stats (武器能力)
+    const renderSection = (section: StatSection, headingKey: string) => {
+      const specs = activeSpecs.filter((s) => s.section === section);
+      if (specs.length === 0) return;
+
+      const secWrap = document.createElement('div');
+      secWrap.className = 'upgrade-section';
+
+      const heading = document.createElement('h3');
+      heading.className = 'upgrade-section-heading';
+      heading.textContent = i18n.t(headingKey);
+      secWrap.appendChild(heading);
+
+      const grid = document.createElement('div');
+      grid.className = 'upgrade-grid';
+
+      for (const spec of specs) {
+        const committedLv = upgrades[spec.key];
+        const draftLv = draftUpgrades[spec.key];
+        const isLocked = !spec.upgradeable;
+        const isMax = isLocked || draftLv >= spec.maxLevel;
+        const canUndo = !isLocked && draftLv > committedLv;
+        const curVal = computeStatValue(spec, draftLv);
+        const nextVal = isMax ? curVal : computeStatValue(spec, draftLv + 1);
+        const pct = isLocked
+          ? 100
+          : spec.maxLevel > 0
+            ? Math.round((draftLv / spec.maxLevel) * 100)
+            : 100;
+
+        const card = document.createElement('div');
+        card.className = `upgrade-item${isLocked ? ' is-locked' : ''}`;
+
+        const curText = formatStatValue(spec, curVal, unitLabels);
+        const nextText = isLocked
+          ? ''
+          : isMax
+            ? i18n.t('ui:upgrade.maxBadge')
+            : `→ ${formatStatValue(spec, nextVal, unitLabels)}`;
+
+        const levelBadge = isLocked
+          ? i18n.t('ui:upgrade.fixedBadge')
+          : `Lv.${draftLv} / ${spec.maxLevel}`;
+
+        const controlsHtml = isLocked
+          ? `<span class="upgrade-locked-tag">${i18n.t('ui:upgrade.notUpgradeable')}</span>`
+          : `<div class="upgrade-btn-group">
+              <button class="btn-upgrade-minus" type="button" ${canUndo ? '' : 'disabled'}>-1</button>
+              <button class="btn-upgrade-plus" type="button" ${
+                isMax || draftSkillPoints <= 0 ? 'disabled' : ''
+              }>${isMax ? i18n.t('ui:upgrade.maxBadge') : '+1'}</button>
+            </div>`;
+
+        card.innerHTML = `
+          <div class="upgrade-item-top">
+            <span class="upgrade-item-name">${i18n.t(`ui:upgrade.stats.${spec.key}.name`)}</span>
+            <span class="upgrade-item-lv">${levelBadge}</span>
           </div>
-        </div>
-      `;
+          <p class="upgrade-item-desc">${i18n.t(`ui:upgrade.stats.${spec.key}.desc`)}</p>
+          <div class="upgrade-bar"><div class="upgrade-bar-fill" style="width:${pct}%"></div></div>
+          <div class="upgrade-item-bottom">
+            <span class="upgrade-item-val">${curText} <span class="upgrade-item-next">${nextText}</span></span>
+            ${controlsHtml}
+          </div>
+        `;
 
-      const minusBtn = card.querySelector<HTMLButtonElement>('.btn-upgrade-minus');
-      minusBtn?.addEventListener('click', () => {
-        const key = spec.key as UpgradeStatKey;
-        if (draftUpgrades[key] <= upgrades[key]) return;
-        audio.playUiClick();
-        draftUpgrades = { ...draftUpgrades, [key]: draftUpgrades[key] - 1 };
-        draftSkillPoints += 1;
-        renderUpgradeModal();
-      });
+        if (!isLocked) {
+          card.querySelector<HTMLButtonElement>('.btn-upgrade-minus')?.addEventListener('click', () => {
+            const key = spec.key as UpgradeStatKey;
+            if (draftUpgrades[key] <= upgrades[key]) return;
+            audio.playUiClick();
+            draftUpgrades = { ...draftUpgrades, [key]: draftUpgrades[key] - 1 };
+            draftSkillPoints += 1;
+            renderUpgradeModal();
+          });
 
-      const plusBtn = card.querySelector<HTMLButtonElement>('.btn-upgrade-plus');
-      plusBtn?.addEventListener('click', () => {
-        const key = spec.key as UpgradeStatKey;
-        const statSpec = UPGRADE_SPEC_BY_KEY[key];
-        if (draftSkillPoints <= 0 || draftUpgrades[key] >= statSpec.maxLevel) return;
-        audio.playUiClick();
-        draftSkillPoints -= 1;
-        draftUpgrades = { ...draftUpgrades, [key]: draftUpgrades[key] + 1 };
-        renderUpgradeModal();
-      });
+          card.querySelector<HTMLButtonElement>('.btn-upgrade-plus')?.addEventListener('click', () => {
+            const key = spec.key as UpgradeStatKey;
+            const statSpec = specByKey[key];
+            if (!statSpec?.upgradeable || draftSkillPoints <= 0 || draftUpgrades[key] >= statSpec.maxLevel) return;
+            audio.playUiClick();
+            draftSkillPoints -= 1;
+            draftUpgrades = { ...draftUpgrades, [key]: draftUpgrades[key] + 1 };
+            renderUpgradeModal();
+          });
+        }
 
-      upgradeList.appendChild(card);
-    }
+        grid.appendChild(card);
+      }
+
+      secWrap.appendChild(grid);
+      upgradeList.appendChild(secWrap);
+    };
+
+    renderSection('character', 'ui:upgrade.sectionCharacter');
+    renderSection('weapon', 'ui:upgrade.sectionWeapon');
   };
 
-  // Read-Only Stats View Modal Renderer (Pause -> View Stats; Browse Only)
+  // Read-Only Stats View Modal Renderer (Pause -> View Stats; Split into Character & Weapon Stats)
   const renderStatsViewModal = () => {
     const required = getXpRequiredForLevel(level);
     statsViewLevelPill.textContent = `Lv. ${level} (${xp}/${required})`;
     statsViewSp.textContent = String(skillPoints);
     statsViewList.innerHTML = '';
-    const unitLabel = i18n.t('ui:upgrade.unitDistance');
+    const unitLabels = {
+      distanceUnit: i18n.t('ui:upgrade.unitDistance'),
+      shotsUnit: i18n.t('ui:upgrade.unitShots'),
+    };
 
-    for (const spec of MIYO_UPGRADE_SPECS) {
-      const lv = upgrades[spec.key];
-      const curVal = computeStatValue(spec, lv);
-      const pct = Math.round((lv / spec.maxLevel) * 100);
-      const curText = formatStatValue(spec, curVal, unitLabel);
+    const renderReadOnlySection = (section: StatSection, headingKey: string) => {
+      const specs = activeSpecs.filter((s) => s.section === section);
+      if (specs.length === 0) return;
 
-      const card = document.createElement('div');
-      card.className = 'upgrade-item';
-      card.innerHTML = `
-        <div class="upgrade-item-top">
-          <span class="upgrade-item-name">${i18n.t(`ui:upgrade.stats.${spec.key}.name`)}</span>
-          <span class="upgrade-item-lv">Lv.${lv} / ${spec.maxLevel}</span>
-        </div>
-        <p class="upgrade-item-desc">${i18n.t(`ui:upgrade.stats.${spec.key}.desc`)}</p>
-        <div class="upgrade-bar"><div class="upgrade-bar-fill" style="width:${pct}%"></div></div>
-        <div class="upgrade-item-bottom">
-          <span class="upgrade-item-val">${curText}</span>
-        </div>
-      `;
-      statsViewList.appendChild(card);
-    }
+      const secWrap = document.createElement('div');
+      secWrap.className = 'upgrade-section';
+
+      const heading = document.createElement('h3');
+      heading.className = 'upgrade-section-heading';
+      heading.textContent = i18n.t(headingKey);
+      secWrap.appendChild(heading);
+
+      const grid = document.createElement('div');
+      grid.className = 'upgrade-grid';
+
+      for (const spec of specs) {
+        const lv = upgrades[spec.key];
+        const isLocked = !spec.upgradeable;
+        const curVal = computeStatValue(spec, lv);
+        const pct = isLocked ? 100 : spec.maxLevel > 0 ? Math.round((lv / spec.maxLevel) * 100) : 100;
+        const curText = formatStatValue(spec, curVal, unitLabels);
+        const levelBadge = isLocked ? i18n.t('ui:upgrade.fixedBadge') : `Lv.${lv} / ${spec.maxLevel}`;
+
+        const card = document.createElement('div');
+        card.className = `upgrade-item${isLocked ? ' is-locked' : ''}`;
+        card.innerHTML = `
+          <div class="upgrade-item-top">
+            <span class="upgrade-item-name">${i18n.t(`ui:upgrade.stats.${spec.key}.name`)}</span>
+            <span class="upgrade-item-lv">${levelBadge}</span>
+          </div>
+          <p class="upgrade-item-desc">${i18n.t(`ui:upgrade.stats.${spec.key}.desc`)}</p>
+          <div class="upgrade-bar"><div class="upgrade-bar-fill" style="width:${pct}%"></div></div>
+          <div class="upgrade-item-bottom">
+            <span class="upgrade-item-val">${curText}</span>
+          </div>
+        `;
+        grid.appendChild(card);
+      }
+
+      secWrap.appendChild(grid);
+      statsViewList.appendChild(secWrap);
+    };
+
+    renderReadOnlySection('character', 'ui:upgrade.sectionCharacter');
+    renderReadOnlySection('weapon', 'ui:upgrade.sectionWeapon');
   };
 
   const triggerLevelUpUpgradeModal = (levelsGained: number) => {
@@ -442,6 +575,7 @@ async function bootstrap(): Promise<void> {
 
     draftSkillPoints = skillPoints;
     draftUpgrades = { ...upgrades };
+    draftHealFull = false;
     renderUpgradeModal();
     upgradeOverlay.classList.remove('hidden');
   };
@@ -471,7 +605,7 @@ async function bootstrap(): Promise<void> {
 
       if (levelsGained > 0) {
         scene.setPlayerLevel(level);
-        scene.healToFull();
+        // No automatic HP restore on level-up; player may spend 1 SP on "Heal HP" in the panel
         triggerLevelUpUpgradeModal(levelsGained);
       }
     },
@@ -487,6 +621,9 @@ async function bootstrap(): Promise<void> {
     onPlayerDamaged: () => {
       audio.playDamage();
       flashDamage();
+    },
+    onOutOfAmmo: () => {
+      showToast(i18n.t('system:status.outOfAmmo'), 2200);
     },
     onReloadStart: () => {
       audio.playReload();
@@ -524,7 +661,8 @@ async function bootstrap(): Promise<void> {
     },
   });
 
-  scene.setPlayerStats(computeMiyoStats(upgrades));
+  scene.setActiveStudentName(activeStudent.canonicalName);
+  scene.setPlayerStats(computeStudentStats(upgrades, activeSpecs));
 
   // Bottom-left Circular Orb Joystick
   const joystick = new VirtualJoystick(joystickEl, (x, y) => {
@@ -581,7 +719,8 @@ async function bootstrap(): Promise<void> {
 
   // 6. Screen Transition Helpers (Title <-> Endless Crossroad Survivor <-> Result)
   const launchSurvivorRun = (initialSnap?: Partial<ShooterStateSnapshot>) => {
-    scene.setPlayerStats(computeMiyoStats(upgrades));
+    scene.setActiveStudentName(activeStudent.canonicalName);
+  scene.setPlayerStats(computeStudentStats(upgrades, activeSpecs));
     scene.startSurvivorRun(CROSSROAD_SURVIVOR_RUN, {
       ...initialSnap,
       level,
@@ -696,32 +835,39 @@ async function bootstrap(): Promise<void> {
     xp = 0;
     skillPoints = 0;
     upgrades = createDefaultUpgradeLevels();
-    scene.setPlayerStats(computeMiyoStats(upgrades));
+    scene.setActiveStudentName(activeStudent.canonicalName);
+  scene.setPlayerStats(computeStudentStats(upgrades, activeSpecs));
     renderLevelHud();
     refreshSaveUI();
     showToast(i18n.t('system:status.saveCleared'), 1800);
   });
 
-  // 8. Preload Miyo.glb, Trinity_Mob.glb & Shiroko.glb Templates (Pure Unlit)
+  // 8. Preload all .glb templates listed in BlueArchiveModels/Characters.md (Pure Unlit)
   const modelLoader = new ModelLoader();
   const manifest = await modelLoader.loadManifest();
-  const miyoConfig =
-    manifest.characters.find((c) => c.id === MIYO_CHARACTER_ID) ?? manifest.characters[0];
-  const trinityConfig = manifest.characters.find((c) => c.id === 'trinity_mob');
-  const shirokoConfig = manifest.characters.find((c) => c.id === 'shiroko');
+  const manifestById = new Map(manifest.characters.map((c) => [c.id, c]));
 
-  const [loadedMiyo] = await Promise.all([
-    miyoConfig ? modelLoader.loadCharacter(miyoConfig) : Promise.resolve(null),
-    trinityConfig ? modelLoader.loadCharacter(trinityConfig) : Promise.resolve(null),
-    shirokoConfig ? modelLoader.loadCharacter(shirokoConfig) : Promise.resolve(null),
-  ]);
+  const preloadConfigs = CHARACTER_ROSTER.allModelEntries.map((entry) => {
+    const fromManifest = manifestById.get(entry.id);
+    return (
+      fromManifest ?? {
+        id: entry.id,
+        nameKey: `ui:characters.${entry.id}`,
+        modelPath: entry.modelPath,
+        targetHeight: 1.55,
+        rotationY: Math.PI,
+      }
+    );
+  });
 
-  if (loadedMiyo) {
-    scene.setCharacter(loadedMiyo);
+  const loadedModels = await Promise.all(preloadConfigs.map((cfg) => modelLoader.loadCharacter(cfg)));
+  const activePlayerModel = loadedModels.find((m) => m.config.id === activeStudent.id) ?? loadedModels[0];
+  if (activePlayerModel) {
+    scene.setCharacter(activePlayerModel);
   }
   // Enemy clones disable GPU castShadow and use lightweight blob shadows for smooth mobile crowds
-  scene.setEnemySpawner((enemyId) =>
-    modelLoader.spawnCharacterInstance(enemyId, { castShadow: false }),
+  scene.setEnemySpawner((modelId) =>
+    modelLoader.spawnCharacterInstance(modelId, { castShadow: false }),
   );
 
   // 9. Title, Pause, Read-Only Stats View, Result & Level-Up Upgrade Actions
@@ -822,9 +968,12 @@ async function bootstrap(): Promise<void> {
     audio.playUiClick();
     skillPoints = draftSkillPoints;
     upgrades = { ...draftUpgrades };
-    scene.setPlayerStats(computeMiyoStats(upgrades));
-    // Ensure HP stays 100% full even if the player just upgraded Max HP on level-up!
-    scene.healToFull();
+    scene.setPlayerStats(computeStudentStats(upgrades, activeSpecs));
+    // Heal to full HP ONLY if the player explicitly spent 1 SP on "Heal HP"!
+    if (draftHealFull) {
+      scene.healToFull();
+      draftHealFull = false;
+    }
     persistActiveRun();
 
     confirmUpgradeOverlay.classList.add('hidden');

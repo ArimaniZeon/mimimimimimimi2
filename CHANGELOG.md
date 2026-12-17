@@ -4,6 +4,12 @@ Version format: **`Ver.X-Y-Z`** (`X` = Major update, `Y` = Minor feature update,
 
 ---
 
+## Ver.2-3-0 (2026-12-17) — Minor Update (Unified Characters.md Roster, Multi-Shot & Manual Reload)
+- **Unified Character Roster (`BlueArchiveModels/Characters.md`)**: Parsed `BlueArchiveModels/Characters.md` live via `CharacterRoster.ts` as the single source of truth for playable `[Student]` characters and `[Weak1..3]` / `[Elite1..3]` / `[Boss1..3]` enemies (including localized names, `.glb` paths, and stats). Automatically excludes any enemy matching the currently selected Student's name (so `Sakurai Miyo` in `Elite1` does not spawn as an enemy while playing Miyo).
+- **Updated Combat Math & Multi-Shot (`shotsPerAttack`)**: Updated critical hit damage formula to `Base Attack + Attack × Crit Damage%` (`100%` = 2×, `200%` = 3×, `500%` = 6×) and added `shotsPerAttack` (`每發射擊彈數`) controlling how many dense bullets fire inside `Normal_Attack_Ing` before `Normal_Attack_End` (Miyo: `1` locked; Shiroko: `3`-round rapid burst!).
+- **Level-Up Panel Redesign (Heal Option + Split Sections)**: Removed automatic HP restore on level-up; added a top **「回復血量」** option (costs 1 SP to restore full HP), split upgrades clearly into **「角色能力」** and **「武器能力」**, and displayed non-upgradeable stats (`每發射擊彈數: 1發 / 1發 / -`) as locked items.
+- **Manual Reload Only**: Removed automatic reloading when the magazine empties so players tactically duck behind street obstacles or into narrow alleys before manually tapping Reload (`R`).
+
 ## Ver.2-2-2 (2026-12-17) — Difficulty Balance
 - **Gentle 5-Level Enemy HP Scaling**: Rebalanced base enemy HP across all 9 tiers closer to original character values (`Weak1~3`: `10/15/20`, `Elite1~3`: `40/60/80`, `Boss1~3`: `100/150/200`) and switched endless level scaling to a gentle **5-level bracket**: first 5 levels (`LV 0–4`) stay at `1.0x` base settings, and every 5 levels thereafter increases HP (and matching EXP/Score) by only `+0.1x` (`LV 5–9: 1.1x`, `LV 10–14: 1.2x`, ...).
 

@@ -5,15 +5,18 @@ import type { ViewportMetrics } from '../core/OrientationManager';
 import {
   computeMiyoStats,
   createDefaultUpgradeLevels,
-  ENEMY_TIER_PROFILES,
   MAX_CONCURRENT_ENEMIES,
-  resolveEnemyTierRuntime,
+  resolveEnemyRosterRuntime,
   resolveHitDamage,
   type CombatantStats,
-  type EnemyArchetypeId,
   type EnemyCategory,
   type EnemyStrengthTier,
 } from '../core/CombatStats';
+import {
+  getActiveStudent,
+  normalizeCanonicalName,
+  pickEligibleEnemyForTier,
+} from '../core/CharacterRoster';
 import {
   CROSSROAD_SURVIVOR_RUN,
   getEndlessSpawnRuleForLevel,
@@ -74,6 +77,7 @@ export interface ShooterCallbacks {
   onEnemyShotFired: () => void;
   onCombatFeedback: (event: CombatFeedbackEvent) => void;
   onPlayerDamaged: (hp: number, maxHp: number) => void;
+  onOutOfAmmo: () => void;
   onReloadStart: () => void;
   onReloadComplete: (ammo: number, maxAmmo: number) => void;
   onRunFinished: (summary: RunResultSummary) => void;
@@ -109,7 +113,8 @@ interface EnemyRuntime {
   uid: number;
   tier: EnemyStrengthTier;
   category: EnemyCategory;
-  archetypeId: EnemyArchetypeId;
+  modelId: string;
+  canonicalName: string;
   xpReward: number;
   scoreReward: number;
   anchor: THREE.Group;
@@ -122,9 +127,8 @@ interface EnemyRuntime {
   facingYaw: number;
   phase: ActionPhase;
   phaseTimer: number;
-  shotFiredThisPhase: boolean;
-  bufferedNextShot: boolean;
-  burstRemaining: number;
+  shotsPlannedInPhase: number;
+  shotsFiredInPhase: number;
   decisionTimer: number;
   moveGoal: THREE.Vector3 | null;
   strafeSign: number;
@@ -164,6 +168,7 @@ export class ShooterScene {
   private targetLockRing: THREE.Mesh;
 
   // Endless Level-Driven Enemy Spawner (No Waves; Caps: 20 Weak / 5 Elite / 1 Boss)
+  private activePlayerCanonicalName = getActiveStudent('miyo').canonicalName;
   private playerLevel = 0;
   private weakCycleIndex = 0;
   private eliteCycleIndex = 0;
@@ -173,7 +178,7 @@ export class ShooterScene {
   private nextEnemyUid = 1;
   private animFrameCounter = 0;
   private enemies: EnemyRuntime[] = [];
-  private enemySpawner: ((enemyId: EnemyArchetypeId) => LoadedCharacter | null) | null = null;
+  private enemySpawner: ((modelId: string) => LoadedCharacter | null) | null = null;
 
   private enemyBolts: EnemyBolt[] = [];
   private tracers: TracerBeam[] = [];
@@ -196,10 +201,11 @@ export class ShooterScene {
   private stickMove = { x: 0, y: 0 };
   private cameraStick = { x: 0, y: 0 };
 
-  // Player Auto-Combat State Machine (No cover/crouch)
+  // Player Auto-Combat State Machine (No cover/crouch; manual reload only)
   private phase: ActionPhase = 'idle';
   private phaseTimer = 0;
-  private shotFiredThisPhase = false;
+  private shotsPlannedInPhase = 1;
+  private shotsFiredInPhase = 0;
   private delayMovingVisual = false;
   private idleTimer = 0;
   private lockedTargetUid = -1;
@@ -297,12 +303,19 @@ export class ShooterScene {
     this.renderer.dispose();
   }
 
-  setEnemySpawner(spawner: (enemyId: EnemyArchetypeId) => LoadedCharacter | null): void {
+  setEnemySpawner(spawner: (modelId: string) => LoadedCharacter | null): void {
     this.enemySpawner = spawner;
   }
 
+  /**
+   * Registers the currently controlled Student's canonical name so any matching
+   * entry in Weak / Elite / Boss tiers is excluded from spawning as an enemy!
+   */
+  setActiveStudentName(canonicalName: string): void {
+    this.activePlayerCanonicalName = normalizeCanonicalName(canonicalName);
+  }
+
   setPlayerStats(nextStats: CombatantStats): void {
-    const prevMaxHp = this.playerStats.maxHp;
     const prevMaxAmmo = this.playerStats.maxAmmo;
     this.playerStats = { ...nextStats };
 
@@ -310,11 +323,8 @@ export class ShooterScene {
       this.hp = this.playerStats.maxHp;
       this.ammo = this.playerStats.maxAmmo;
     } else {
-      if (this.playerStats.maxHp > prevMaxHp) {
-        this.hp = Math.min(this.playerStats.maxHp, this.hp + (this.playerStats.maxHp - prevMaxHp));
-      } else {
-        this.hp = Math.min(this.playerStats.maxHp, this.hp);
-      }
+      // Do NOT auto-heal when upgrading stats mid-run; healing is explicitly done via "Heal HP"
+      this.hp = Math.min(this.playerStats.maxHp, this.hp);
       if (this.playerStats.maxAmmo > prevMaxAmmo) {
         this.ammo = Math.min(this.playerStats.maxAmmo, this.ammo + (this.playerStats.maxAmmo - prevMaxAmmo));
       } else {
@@ -434,7 +444,8 @@ export class ShooterScene {
       0,
       Math.min(this.playerStats.maxAmmo, initial?.ammo ?? this.playerStats.maxAmmo),
     );
-    this.shotFiredThisPhase = false;
+    this.shotsPlannedInPhase = 1;
+    this.shotsFiredInPhase = 0;
     this.idleTimer = 0;
     this.lockedTargetUid = -1;
     this.cameraYaw = 0;
@@ -648,36 +659,40 @@ export class ShooterScene {
     direction: SpawnDirection,
     minDist: number,
     maxDist: number,
-  ): void {
-    const profile = ENEMY_TIER_PROFILES[tier];
+  ): boolean {
+    const rosterEntry = pickEligibleEnemyForTier(tier, this.activePlayerCanonicalName);
+    if (!rosterEntry) {
+      return false;
+    }
+
     const aliveCounts = this.countAliveByCategory();
-    if (aliveCounts[profile.category] >= MAX_CONCURRENT_ENEMIES[profile.category]) {
-      return;
+    if (aliveCounts[rosterEntry.category] >= MAX_CONCURRENT_ENEMIES[rosterEntry.category]) {
+      return false;
     }
 
     const uid = this.nextEnemyUid++;
-    const resolved = resolveEnemyTierRuntime(tier, this.playerLevel);
+    const resolved = resolveEnemyRosterRuntime(rosterEntry, this.playerLevel);
     const pos = this.findValidSpawnPosition(direction, minDist, maxDist);
 
     const anchor = new THREE.Group();
-    anchor.name = `enemy:${tier}:${uid}`;
+    anchor.name = `enemy:${rosterEntry.tier}:${rosterEntry.id}:${uid}`;
     anchor.position.set(pos.x, 0, pos.z);
 
     // Lightweight blob shadow under each enemy (zero GPU shadow-pass cost!)
     const shadowDisc = new THREE.Mesh(this.blobShadowGeo, this.blobShadowMat);
     shadowDisc.position.set(0, 0.03, 0);
-    shadowDisc.scale.setScalar(profile.visualScale);
+    shadowDisc.scale.setScalar(rosterEntry.visualScale);
     anchor.add(shadowDisc);
 
     // Ground tier indicator ring so Elite & Boss tiers stand out immediately
     let tierRing: THREE.Mesh | null = null;
-    if (profile.ringColorHex !== null) {
-      tierRing = new THREE.Mesh(this.tierRingGeo, this.getTierRingMaterial(profile.ringColorHex));
+    if (rosterEntry.ringColorHex !== null) {
+      tierRing = new THREE.Mesh(this.tierRingGeo, this.getTierRingMaterial(rosterEntry.ringColorHex));
       tierRing.position.set(0, 0.035, 0);
       const ringScale =
-        profile.category === 'boss'
+        rosterEntry.category === 'boss'
           ? 1.48
-          : profile.category === 'elite'
+          : rosterEntry.category === 'elite'
             ? 1.24
             : 0.96;
       tierRing.scale.setScalar(ringScale);
@@ -696,9 +711,9 @@ export class ShooterScene {
     hitbox.userData.enemyUid = uid;
     anchor.add(hitbox);
 
-    const character = this.enemySpawner ? this.enemySpawner(profile.archetypeId) : null;
+    const character = this.enemySpawner ? this.enemySpawner(rosterEntry.id) : null;
     if (character) {
-      character.root.scale.setScalar(profile.visualScale);
+      character.root.scale.setScalar(rosterEntry.visualScale);
       anchor.add(character.root);
     }
 
@@ -712,9 +727,10 @@ export class ShooterScene {
 
     const runtime: EnemyRuntime = {
       uid,
-      tier,
-      category: profile.category,
-      archetypeId: profile.archetypeId,
+      tier: rosterEntry.tier,
+      category: rosterEntry.category,
+      modelId: rosterEntry.id,
+      canonicalName: rosterEntry.canonicalName,
       xpReward: resolved.xpReward,
       scoreReward: resolved.scoreReward,
       anchor,
@@ -727,9 +743,8 @@ export class ShooterScene {
       facingYaw,
       phase: 'idle',
       phaseTimer: 0,
-      shotFiredThisPhase: false,
-      bufferedNextShot: false,
-      burstRemaining: 0,
+      shotsPlannedInPhase: 1,
+      shotsFiredInPhase: 0,
       decisionTimer: 0.12 + Math.random() * 0.25,
       moveGoal: null,
       strafeSign: uid % 2 === 0 ? 1 : -1,
@@ -739,6 +754,7 @@ export class ShooterScene {
 
     this.enemies.push(runtime);
     this.enterEnemyPhase(runtime, 'idle');
+    return true;
   }
 
   private removeEnemyAt(index: number): void {
@@ -799,7 +815,11 @@ export class ShooterScene {
 
   private enterPhase(next: ActionPhase): void {
     this.phase = next;
-    this.shotFiredThisPhase = false;
+    this.shotsFiredInPhase = 0;
+    this.shotsPlannedInPhase = Math.min(
+      Math.max(1, this.ammo),
+      Math.max(1, Math.floor(this.playerStats.shotsPerAttack)),
+    );
     const anim = this.activeCharacter?.animator;
     const spd = this.playerStats.speed;
 
@@ -896,7 +916,11 @@ export class ShooterScene {
 
   private enterEnemyPhase(e: EnemyRuntime, next: ActionPhase): void {
     e.phase = next;
-    e.shotFiredThisPhase = false;
+    e.shotsFiredInPhase = 0;
+    e.shotsPlannedInPhase = Math.min(
+      Math.max(1, e.ammo),
+      Math.max(1, Math.floor(e.stats.shotsPerAttack)),
+    );
     const anim = e.character?.animator;
     const spd = e.stats.speed;
 
@@ -1104,7 +1128,7 @@ export class ShooterScene {
     }
 
     if (this.phase === 'reload') {
-      // Reload CD: finishes reloading before moving or shooting
+      // Manual Reload CD: finishes reloading before moving or shooting
       this.phaseTimer -= dt;
       if (this.phaseTimer <= 0) {
         this.ammo = this.playerStats.maxAmmo;
@@ -1114,11 +1138,7 @@ export class ShooterScene {
       return;
     }
 
-    // Auto-reload immediately if magazine is empty and player isn't mid-shot/cooldown
-    if (this.ammo <= 0 && this.phase !== 'attack_ing' && this.phase !== 'attack_delay') {
-      this.startReload();
-      return;
-    }
+    // NOTE: Auto-reload is DISABLED! When ammo === 0, player moves freely to cover/alleys and reloads manually.
 
     if (this.phase === 'attack_start') {
       // Allow responsive strafe movement WITHOUT cancelling auto-fire!
@@ -1154,20 +1174,36 @@ export class ShooterScene {
       }
       this.phaseTimer -= dt;
 
+      // Multi-shot support: fires `shotsPlannedInPhase` dense bullets inside Normal_Attack_Ing
       const totalDur = ATTACK_ING_DURATION / this.playerStats.speed;
-      const fireAt = ATTACK_ING_SHOT_TIME / this.playerStats.speed;
-      if (!this.shotFiredThisPhase && totalDur - this.phaseTimer >= fireAt) {
-        this.shotFiredThisPhase = true;
-        this.fireActualBullet(autoTarget);
+      const elapsedInPhase = Math.max(0, totalDur - this.phaseTimer);
+      while (this.shotsFiredInPhase < this.shotsPlannedInPhase && this.ammo > 0) {
+        const shotTime = this.computeScheduledShotTime(
+          this.shotsFiredInPhase,
+          this.shotsPlannedInPhase,
+          totalDur,
+          ATTACK_ING_SHOT_TIME / this.playerStats.speed,
+        );
+        if (elapsedInPhase >= shotTime) {
+          this.shotsFiredInPhase += 1;
+          this.fireActualBullet(autoTarget);
+        } else {
+          break;
+        }
       }
 
       if (this.phaseTimer <= 0) {
-        if (!this.shotFiredThisPhase) {
-          this.shotFiredThisPhase = true;
+        while (this.shotsFiredInPhase < this.shotsPlannedInPhase && this.ammo > 0) {
+          this.shotsFiredInPhase += 1;
           this.fireActualBullet(autoTarget);
         }
         if (this.sceneMode === 'playing') {
-          this.enterPhase('attack_delay');
+          if (this.ammo <= 0) {
+            // Out of ammo -> exit shooting cleanly without auto-reloading
+            this.enterPhase(isMovingInput ? 'move' : 'attack_end');
+          } else {
+            this.enterPhase('attack_delay');
+          }
         }
       }
       return;
@@ -1204,9 +1240,7 @@ export class ShooterScene {
 
       this.phaseTimer -= dt;
       if (this.phaseTimer <= 0) {
-        if (this.ammo <= 0) {
-          this.startReload();
-        } else if (autoTarget) {
+        if (this.ammo > 0 && autoTarget) {
           // Immediately snap toward nearest enemy and fire next shot (even while kiting!)
           this.characterFacingYaw = this.yawFromTo(this.playerAnchor.position, autoTarget.anchor.position);
           this.playerAnchor.rotation.y = this.characterFacingYaw;
@@ -1219,16 +1253,12 @@ export class ShooterScene {
     }
 
     if (this.phase === 'attack_end') {
-      if (autoTarget) {
+      if (autoTarget && this.ammo > 0) {
         this.registerActivity();
-        if (this.ammo <= 0) {
-          this.startReload();
-        } else {
-          if (isMovingInput) this.applyMovementOnly(move.x, move.y, move.mag * 0.65, dt);
-          this.characterFacingYaw = this.yawFromTo(this.playerAnchor.position, autoTarget.anchor.position);
-          this.playerAnchor.rotation.y = this.characterFacingYaw;
-          this.enterPhase('attack_start');
-        }
+        if (isMovingInput) this.applyMovementOnly(move.x, move.y, move.mag * 0.65, dt);
+        this.characterFacingYaw = this.yawFromTo(this.playerAnchor.position, autoTarget.anchor.position);
+        this.playerAnchor.rotation.y = this.characterFacingYaw;
+        this.enterPhase('attack_start');
         return;
       }
       if (isMovingInput) {
@@ -1244,13 +1274,9 @@ export class ShooterScene {
       return;
     }
 
-    // Any enemy within maxRange ALWAYS triggers auto-fire — whether standing still OR moving!
-    if (autoTarget) {
+    // Any enemy within maxRange triggers auto-fire when ammo > 0 (NEVER auto-reloads when empty!)
+    if (autoTarget && this.ammo > 0) {
       this.registerActivity();
-      if (this.ammo <= 0) {
-        this.startReload();
-        return;
-      }
       if (isMovingInput) {
         this.applyMovementOnly(move.x, move.y, move.mag * 0.65, dt);
       }
@@ -1313,6 +1339,20 @@ export class ShooterScene {
     this.moveActorWithCollision(this.playerAnchor.position, nextX, nextZ, PLAYER_RADIUS);
   }
 
+  private computeScheduledShotTime(
+    shotIndex: number,
+    totalShots: number,
+    totalDuration: number,
+    singleShotTime: number,
+  ): number {
+    if (totalShots <= 1) {
+      return singleShotTime;
+    }
+    const startT = Math.min(singleShotTime, totalDuration * 0.12);
+    const endT = totalDuration * 0.88;
+    return startT + (shotIndex / (totalShots - 1)) * Math.max(0.01, endT - startT);
+  }
+
   private fireActualBullet(preferredTarget: EnemyRuntime | null): void {
     if (this.ammo <= 0) return;
 
@@ -1326,10 +1366,14 @@ export class ShooterScene {
       this.playerAnchor.rotation.y = this.characterFacingYaw;
     }
 
+    const prevAmmo = this.ammo;
     this.ammo = Math.max(0, this.ammo - 1);
     this.emitAmmoState();
     this.callbacks.onShotFired();
     this.triggerHaptic(ImpactStyle.Light);
+    if (prevAmmo > 0 && this.ammo === 0) {
+      this.callbacks.onOutOfAmmo();
+    }
 
     const muzzleOffset = new THREE.Vector3(0.24, 1.16, -0.45).applyAxisAngle(
       new THREE.Vector3(0, 1, 0),
@@ -1401,8 +1445,6 @@ export class ShooterScene {
     if (e.hp <= 0) {
       this.kills += 1;
       this.score += e.scoreReward;
-      e.bufferedNextShot = false;
-      e.burstRemaining = 0;
       this.enterEnemyPhase(e, 'death');
       this.callbacks.onEnemyKilled(e.tier, e.xpReward, e.scoreReward, this.kills);
     }
@@ -1451,19 +1493,23 @@ export class ShooterScene {
       this.weakSpawnTimer = Math.max(this.weakSpawnTimer, 0.35);
     }
 
-    // 2. Elite Spawner (max 5 concurrent; unlocks at LV3+)
+    // 2. Elite Spawner (max 5 concurrent; skips tiers empty or excluded by active Student)
     const eliteCap = Math.min(rule.targetEliteCount, MAX_CONCURRENT_ENEMIES.elite);
     if (rule.eliteCycle.length > 0 && counts.elite < eliteCap) {
       this.eliteSpawnTimer -= dt;
       if (this.eliteSpawnTimer <= 0) {
-        const tier = rule.eliteCycle[this.eliteCycleIndex % rule.eliteCycle.length];
-        this.eliteCycleIndex += 1;
-        this.spawnEnemyTier(tier, 'around', 26, 40);
+        for (let tries = 0; tries < rule.eliteCycle.length; tries += 1) {
+          const tier = rule.eliteCycle[this.eliteCycleIndex % rule.eliteCycle.length];
+          this.eliteCycleIndex += 1;
+          if (this.spawnEnemyTier(tier, 'around', 26, 40)) {
+            break;
+          }
+        }
         this.eliteSpawnTimer = rule.eliteIntervalSec;
       }
     }
 
-    // 3. Boss Spawner (max 1 concurrent; unlocks at LV5+)
+    // 3. Boss Spawner (max 1 concurrent; spawns only when Boss tier is populated in Characters.md)
     if (rule.bossTier !== null && counts.boss < MAX_CONCURRENT_ENEMIES.boss) {
       this.bossSpawnTimer -= dt;
       if (this.bossSpawnTimer <= 0) {
@@ -1518,19 +1564,29 @@ export class ShooterScene {
       e.anchor.rotation.y = e.facingYaw;
       e.phaseTimer -= dt;
 
+      // Fires all `shotsPerAttack` rounds densely inside Normal_Attack_Ing (e.g. Shiroko fires 1, 2, 3!)
       const totalDur = ENEMY_ATTACK_ING_DURATION / e.stats.speed;
-      const fireAt = ENEMY_ATTACK_ING_SHOT_TIME / e.stats.speed;
-      if (!e.shotFiredThisPhase && totalDur - e.phaseTimer >= fireAt) {
-        e.shotFiredThisPhase = true;
-        this.fireEnemyBullet(e);
+      const elapsedInPhase = Math.max(0, totalDur - e.phaseTimer);
+      while (e.shotsFiredInPhase < e.shotsPlannedInPhase && e.ammo > 0) {
+        const shotTime = this.computeScheduledShotTime(
+          e.shotsFiredInPhase,
+          e.shotsPlannedInPhase,
+          totalDur,
+          ENEMY_ATTACK_ING_SHOT_TIME / e.stats.speed,
+        );
+        if (elapsedInPhase >= shotTime) {
+          e.shotsFiredInPhase += 1;
+          this.fireEnemyBullet(e);
+        } else {
+          break;
+        }
       }
 
       if (e.phaseTimer <= 0) {
-        if (!e.shotFiredThisPhase) {
-          e.shotFiredThisPhase = true;
+        while (e.shotsFiredInPhase < e.shotsPlannedInPhase && e.ammo > 0) {
+          e.shotsFiredInPhase += 1;
           this.fireEnemyBullet(e);
         }
-        e.burstRemaining = Math.max(0, e.burstRemaining - 1);
         this.enterEnemyPhase(e, 'attack_delay');
       }
       return;
@@ -1541,24 +1597,8 @@ export class ShooterScene {
       e.anchor.rotation.y = e.facingYaw;
       e.phaseTimer -= dt;
 
-      if (
-        !e.bufferedNextShot &&
-        e.burstRemaining > 0 &&
-        e.ammo > 0 &&
-        distToPlayer <= e.stats.maxRange
-      ) {
-        e.bufferedNextShot = true;
-      }
-
       if (e.phaseTimer <= 0) {
-        if (e.bufferedNextShot) {
-          e.bufferedNextShot = false;
-          if (e.ammo > 0) {
-            this.enterEnemyPhase(e, 'attack_ing');
-          } else {
-            this.enterEnemyPhase(e, 'reload');
-          }
-        } else if (e.ammo <= 0) {
+        if (e.ammo <= 0) {
           this.enterEnemyPhase(e, 'reload');
         } else {
           this.enterEnemyPhase(e, 'attack_end');
@@ -1675,9 +1715,7 @@ export class ShooterScene {
       return;
     }
 
-    // Fire a 2-3 round standing burst!
-    e.burstRemaining = Math.min(e.ammo, 2 + Math.floor(Math.random() * 2));
-    e.bufferedNextShot = false;
+    // Execute one Normal_Attack_Start -> Normal_Attack_Ing (shotsPerAttack bullets) -> Delay -> End sequence
     this.enterEnemyPhase(e, 'attack_start');
   }
 
@@ -1706,7 +1744,7 @@ export class ShooterScene {
     dir.y = THREE.MathUtils.clamp(dir.y + spreadPitch, -0.45, 0.45);
     dir.normalize();
 
-    const boltColor = e.archetypeId === 'shiroko' ? 0x5ce8ff : 0xff7fa3;
+    const boltColor = e.modelId === 'shiroko' ? 0x5ce8ff : 0xff7fa3;
     const boltGeo = new THREE.SphereGeometry(0.12, 8, 8);
     const boltMat = new THREE.MeshBasicMaterial({ color: boltColor });
     const mesh = new THREE.Mesh(boltGeo, boltMat);

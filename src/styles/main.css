@@ -703,6 +703,86 @@ html.needs-landscape .rotate-overlay {
   line-height: 1.4;
 }
 
+.upgrade-sections-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: min(56vh, 420px);
+  overflow-y: auto;
+  padding-right: 4px;
+  margin-bottom: 10px;
+}
+
+.upgrade-section-heading {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mint-bright);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.upgrade-section-heading::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(130, 222, 192, 0.45), transparent);
+}
+
+.upgrade-heal-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(28, 86, 66, 0.72), rgba(20, 42, 58, 0.88));
+  border: 1.5px solid rgba(93, 255, 158, 0.65);
+  box-shadow: 0 4px 14px rgba(57, 255, 126, 0.16);
+}
+
+.upgrade-heal-card.is-drafted {
+  border-color: #96ffbe;
+  box-shadow: 0 0 18px rgba(88, 255, 154, 0.4);
+}
+
+.upgrade-heal-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.upgrade-heal-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #a8ffca;
+}
+
+.upgrade-heal-desc {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--milktea-light);
+  opacity: 0.92;
+}
+
+.upgrade-item.is-locked {
+  opacity: 0.78;
+  border-style: dashed;
+}
+
+.upgrade-locked-tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(232, 211, 188, 0.65);
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
 .pause-neon-btn:hover {
   filter: brightness(1.06);
   box-shadow:

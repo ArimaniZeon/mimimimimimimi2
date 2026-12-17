@@ -3,7 +3,7 @@
     "loading": "리소스를 불러오는 중...",
     "reloading": "재장전 중...",
     "reloaded": "탄창 재장전 완료 ({{ammo}} / {{maxAmmo}}).",
-    "outOfAmmo": "탄약이 부족합니다! 재장전 버튼을 누르세요.",
+    "outOfAmmo": "탄약 소진! 엄폐물이나 골목으로 이동해 재장전 버튼을 누르세요.",
     "targetHit": "명중! -{{points}}",
     "languageChanged": "언어가 {{language}}(으)로 변경되었습니다.",
     "newGameStarted": "새 게임을 시작했습니다.",
@@ -11,7 +11,7 @@
     "saveCleared": "저장 데이터가 삭제되었습니다.",
     "stageAutoSaved": "스테이지 클리어! 진행 상황이 자동 저장되었습니다.",
     "upgradeSaved": "강화 내용이 저장되었습니다!",
-    "levelUp": "레벨 업! Lv. {{level}} 달성 (+{{sp}} SP · HP 전체 회복!)"
+    "levelUp": "레벨 업! Lv. {{level}} 달성 (+{{sp}} SP 획득)"
   },
   "wave": {
     "stage1Wave2": "웨이브 2 / 3 — 트리니티 학생 2명이 먼 거리 끝에서 순차로 달려오고 있습니다!",

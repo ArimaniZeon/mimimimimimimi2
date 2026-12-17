@@ -3,7 +3,7 @@
     "loading": "正在加载资源...",
     "reloading": "正在装填弹药...",
     "reloaded": "弹匣装填完成（{{ammo}} / {{maxAmmo}}）。",
-    "outOfAmmo": "弹药耗尽！请点击换弹。",
+    "outOfAmmo": "弹药耗尽！请躲到掩体或小巷并按下换弹键。",
     "targetHit": "命中！-{{points}}",
     "languageChanged": "已切换语言为：{{language}}。",
     "newGameStarted": "已开始新游戏。",
@@ -11,7 +11,7 @@
     "saveCleared": "已清除存档。",
     "stageAutoSaved": "关卡完成！已自动保存存档。",
     "upgradeSaved": "强化配点已保存！",
-    "levelUp": "等级提升！达到 Lv. {{level}}（+{{sp}} 技能点・血量全满！）"
+    "levelUp": "等级提升！达到 Lv. {{level}}（获得 +{{sp}} 技能点）"
   },
   "wave": {
     "stage1Wave2": "第 2 / 3 波 — 两名三一学生正从远方街道尽头先后跑来增援！",

@@ -100,11 +100,11 @@
       },
       "critRate": {
         "name": "Crit Rate",
-        "desc": "Chance to deal a critical hit (+5% per pt, max 100%)"
+        "desc": "Chance to deal a critical hit (+10% per pt, max 100%)"
       },
       "critDamage": {
         "name": "Crit Damage",
-        "desc": "Damage multiplier on critical hits (+10% per pt, max 500%)"
+        "desc": "Bonus crit damage: Base + Attack × Crit DMG (+50% per pt, max 500%)"
       },
       "speed": {
         "name": "Speed",
@@ -125,8 +125,21 @@
       "maxRange": {
         "name": "Max Range",
         "desc": "Maximum effective bullet range (+5u per pt, max 70u)"
+      },
+      "shotsPerAttack": {
+        "name": "Shots per Attack",
+        "desc": "Bullets fired per Normal_Attack_Ing before ending the shot"
       }
-    }
+    },
+    "healTitle": "Restore Full HP",
+    "healDesc": "Spend 1 SP to restore HP to 100%",
+    "healSelected": "Selected",
+    "healAlreadyFull": "Full HP",
+    "sectionCharacter": "Character Stats",
+    "sectionWeapon": "Weapon Stats",
+    "unitShots": "rd",
+    "fixedBadge": "FIXED",
+    "notUpgradeable": "Fixed"
   },
   "settings": {
     "title": "Game Settings",
@@ -161,6 +174,7 @@
     }
   },
   "changelog": {
+    "v2_3_0": "Unified all playable Students and Weak/Elite/Boss enemies via BlueArchiveModels/Characters.md (excluding duplicates of the active Student); updated crit damage to Base + Attack × Crit DMG%, added Shots per Attack (shotsPerAttack) multi-shot bursts in Normal_Attack_Ing, redesigned Level-Up panel with top Heal HP (1 SP) and Character/Weapon stat sections, and disabled auto-reload for tactical manual reloading.",
     "v2_2_2": "Rebalanced enemy HP to scale gently in 5-level brackets: first 5 levels (LV 0-4) keep 1.0x base settings, and every 5 levels thereafter increases HP by only +0.1x (1.1x at LV 5-9, 1.2x at LV 10-14, etc.).",
     "v2_2_1": "Resized the Crossroad Shopping District map from 500x500 to 200x200 units with compact 4x4 city blocks, traversable alleys, and tighter endless combat pacing.",
     "v2_2_0": "Rebalanced level-ups to grant +1 SP and restore full HP; added 9-tier enemy strength system (Weak1..3 = 10/20/30, Elite1..3 = 60/80/100, Boss1..3 = 300/400/500) and replaced wave counters with an endless level-driven spawner (LV0 Weak1 -> LV1 +Weak2 -> LV2 +Weak3 -> LV3 +Elite1...) capped at 20 Weak, 5 Elite, and 1 Boss on field.",

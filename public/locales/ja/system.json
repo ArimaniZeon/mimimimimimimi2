@@ -3,7 +3,7 @@
     "loading": "アセットを読み込み中...",
     "reloading": "リロード中...",
     "reloaded": "リロード完了（{{ammo}} / {{maxAmmo}}）。",
-    "outOfAmmo": "弾薬切れです！リロードしてください。",
+    "outOfAmmo": "弾切れです！遮蔽物や路地裏へ移動してリロードしてください。",
     "targetHit": "命中！-{{points}}",
     "languageChanged": "言語を {{language}} に切り替えました。",
     "newGameStarted": "新しいゲームを開始しました。",
@@ -11,7 +11,7 @@
     "saveCleared": "セーブデータを削除しました。",
     "stageAutoSaved": "ステージクリア！自動セーブしました。",
     "upgradeSaved": "強化内容を保存しました！",
-    "levelUp": "レベルアップ！Lv. {{level}} 到達（+{{sp}} SP・HP全回復！）"
+    "levelUp": "レベルアップ！Lv. {{level}} 到達（+{{sp}} SP獲得）"
   },
   "wave": {
     "stage1Wave2": "ウェーブ 2 / 3 — トリモブ2名が遠い通りの奥から順次駆け付けています！",
