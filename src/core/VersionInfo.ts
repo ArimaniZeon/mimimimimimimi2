@@ -11,9 +11,15 @@ export interface VersionRecord {
  *   Y = Minor feature update
  *   Z = Patch / bugfix
  */
-export const GAME_VERSION = 'Ver.2-2-0';
+export const GAME_VERSION = 'Ver.2-2-1';
 
 export const VERSION_HISTORY: readonly VersionRecord[] = [
+  {
+    version: 'Ver.2-2-1',
+    date: '2026-12-17',
+    type: 'patch',
+    summaryKey: 'ui:changelog.v2_2_1',
+  },
   {
     version: 'Ver.2-2-0',
     date: '2026-12-17',

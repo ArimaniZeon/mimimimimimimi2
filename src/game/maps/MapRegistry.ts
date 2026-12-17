@@ -22,7 +22,7 @@ export const MAP_REGISTRY: Record<MapId, MapDescriptor> = {
   [MAP_ID_CROSSROAD_SHOPPING_DISTRICT]: {
     id: MAP_ID_CROSSROAD_SHOPPING_DISTRICT,
     nameKey: 'ui:maps.crossroadShoppingDistrict',
-    size: { width: 500, depth: 500 },
+    size: { width: 200, depth: 200 },
     build: buildCrossroadShoppingDistrictMap,
   },
 };

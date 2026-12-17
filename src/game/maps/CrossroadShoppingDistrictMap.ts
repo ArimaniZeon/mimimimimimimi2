@@ -187,15 +187,15 @@ function makeSignTexture(text: string, bg: string, fg: string, border: string): 
 
 /**
  * Reusable Map Asset: 「十字商店街」 (Crossroad Shopping District)
- * - Size: 500 x 500 units (-250..+250 on both X and Z)
+ * - Size: 200 x 200 units (-100..+100 on both X and Z)
  * - Central intersection with 4-way crossing zebra crosswalks
  * - Straight N/S/E/W motorways lined with Japanese shops, signs, awnings, lanterns
  * - Traversable narrow alleys weaving through all 4 city quadrants
  * - Built with InstancedMesh + SpatialObstacleGrid for 60 FPS mobile WebGL performance
  */
 export function buildCrossroadShoppingDistrictMap(): ArenaMapData {
-  const MAP_HALF = 250;
-  const MAP_SIZE = 500;
+  const MAP_HALF = 100;
+  const MAP_SIZE = 200;
   const ROAD_WIDTH = 18;
   const SIDEWALK_WIDTH = 4.2;
   const AVENUE_HALF = ROAD_WIDTH / 2 + SIDEWALK_WIDTH; // 13.2
@@ -205,7 +205,7 @@ export function buildCrossroadShoppingDistrictMap(): ArenaMapData {
 
   const obstacles: StreetObstacle[] = [];
   const colliders: StreetCollider[] = [];
-  const grid = new SpatialObstacleGrid(22);
+  const grid = new SpatialObstacleGrid(18);
 
   const registerBox = (
     id: string,
@@ -378,15 +378,14 @@ export function buildCrossroadShoppingDistrictMap(): ArenaMapData {
   const windowMatrices: THREE.Matrix4[] = [];
   const lanternMatrices: THREE.Matrix4[] = [];
 
-  // City Grid Layout per Quadrant:
-  // Starts cleanly behind sidewalks at coordinate 14.5;
-  // Each cell is 24 units pitch = 18.5-unit shop block + 5.5-unit walkable narrow alley!
-  // Plus occasional cross-alley plazas so players can weave freely through the shopping district.
+  // City Grid Layout per Quadrant (fits cleanly inside 200 x 200):
+  // Starts behind sidewalks at coordinate 14.6;
+  // Each cell is 21.0 units pitch = 15.6-unit shop block + 5.4-unit walkable narrow alley!
   const GRID_START = AVENUE_HALF + 1.4; // 14.6
-  const BLOCK_PITCH = 25.0;
-  const ALLEY_GAP = 5.6; // Generous narrow alley width (~5.6 units) for Survivor kiting & flanking!
-  const BLOCK_FOOTPRINT = BLOCK_PITCH - ALLEY_GAP; // 19.4
-  const CELLS_PER_AXIS = 9; // 14.6 + 9 * 25 = 239.6 (fits neatly inside 250!)
+  const BLOCK_PITCH = 21.0;
+  const ALLEY_GAP = 5.4; // Walkable narrow alley width (~5.4 units) for Survivor kiting & flanking
+  const BLOCK_FOOTPRINT = BLOCK_PITCH - ALLEY_GAP; // 15.6
+  const CELLS_PER_AXIS = 4; // Outer block edge at 14.6 + 3*21 + 15.6 = 93.2 (neatly inside 100!)
 
   const signDefs = [
     { text: '喫茶みよ', bg: '#182840', fg: '#f6ebe0', border: '#82dec0' },
@@ -582,7 +581,7 @@ export function buildCrossroadShoppingDistrictMap(): ArenaMapData {
 
   for (const dirSign of [-1, 1]) {
     for (const side of [-1, 1]) {
-      for (let dist = 20; dist <= MAP_HALF - 16; dist += 26) {
+      for (let dist = 20; dist <= MAP_HALF - 8; dist += 24) {
         // N/S poles
         const px = side * (ROAD_WIDTH / 2 + 1.2);
         const pz = dirSign * dist;
@@ -649,10 +648,10 @@ export function buildCrossroadShoppingDistrictMap(): ArenaMapData {
     root.add(torii);
   };
 
-  addTorii(0, -76, 0);
-  addTorii(0, 76, 0);
-  addTorii(-76, 0, Math.PI / 2);
-  addTorii(76, 0, Math.PI / 2);
+  addTorii(0, -62, 0);
+  addTorii(0, 62, 0);
+  addTorii(-62, 0, Math.PI / 2);
+  addTorii(62, 0, Math.PI / 2);
 
   // =========================================================================
   // 5. Sparse Open Street Obstacles (Physical Colliders Only — No Crouching!)
@@ -712,10 +711,10 @@ export function buildCrossroadShoppingDistrictMap(): ArenaMapData {
     colliders,
     grid,
     bounds: {
-      minX: -242,
-      maxX: 242,
-      minZ: -242,
-      maxZ: 242,
+      minX: -96,
+      maxX: 96,
+      minZ: -96,
+      maxZ: 96,
     },
   };
 }

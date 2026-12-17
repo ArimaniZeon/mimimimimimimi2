@@ -4,6 +4,9 @@ Version format: **`Ver.X-Y-Z`** (`X` = Major update, `Y` = Minor feature update,
 
 ---
 
+## Ver.2-2-1 (2026-12-17) — Map Size Tuning
+- **Resized 「十字商店街」 (Crossroad Shopping District) to `200 × 200`**: Compacted the reusable shopping district map from `500 × 500` to `200 × 200` units (`-100..+100`, playable bounds `-96..+96`) with 4×4 shop blocks & traversable narrow alleys per quadrant, Torii gates at `±62`, and tightened enemy proximity recycling (`64` units) for tighter combat pacing and even higher mobile performance.
+
 ## Ver.2-2-0 (2026-12-17) — Minor Update (9-Tier Endless Level-Driven Survival)
 - **Level-Up Rebalance (+1 SP & Full HP Restore)**: Reduced Skill Points per level-up from `5` to `1`, and leveling up now restores Miyo's HP to 100% (including any Max HP newly added in the level-up upgrade modal).
 - **9-Tier Enemy Strength Table**: Subdivided enemies into `Weak1 (10)`, `Weak2 (20)`, `Weak3 (30)`, `Elite1 (60)`, `Elite2 (80)`, `Elite3 (100)`, `Boss1 (300)`, `Boss2 (400)`, and `Boss3 (500)` with matching EXP & Score rewards, escalating HP/combat power, and distinct ground rank rings.

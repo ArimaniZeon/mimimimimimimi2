@@ -161,6 +161,7 @@
     }
   },
   "changelog": {
+    "v2_2_1": "Resized the Crossroad Shopping District map from 500x500 to 200x200 units with compact 4x4 city blocks, traversable alleys, and tighter endless combat pacing.",
     "v2_2_0": "Rebalanced level-ups to grant +1 SP and restore full HP; added 9-tier enemy strength system (Weak1..3 = 10/20/30, Elite1..3 = 60/80/100, Boss1..3 = 300/400/500) and replaced wave counters with an endless level-driven spawner (LV0 Weak1 -> LV1 +Weak2 -> LV2 +Weak3 -> LV3 +Elite1...) capped at 20 Weak, 5 Elite, and 1 Boss on field.",
     "v2_1_0": "Built the 500x500 Crossroad Shopping District map asset with crossing zebra crosswalks, straight avenues, and traversable alleys; replaced Score with Level/EXP progression (auto-opening Upgrade with +5 SP on level-up), added read-only View Stats in Pause, and unified gameplay into a single continuous Survivor run.",
     "v2_0_1": "Fixed auto-fire not triggering against reinforcement waves while moving/dodging in the open, and upgraded the bottom-right camera circle into a continuous 360° analog joystick.",

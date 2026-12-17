@@ -1418,8 +1418,8 @@ export class ShooterScene {
       const e = this.enemies[i];
       this.updateSingleEnemyAI(e, dt);
 
-      // Recycle far-behind enemies (>76u away) in the 500x500 city so active cap slots stay near Miyo
-      if (!e.removed && e.phase !== 'death' && pPos.distanceToSquared(e.anchor.position) > 76 * 76) {
+      // Recycle far-behind enemies (>64u away) in the 200x200 city so active cap slots stay near Miyo
+      if (!e.removed && e.phase !== 'death' && pPos.distanceToSquared(e.anchor.position) > 64 * 64) {
         const nextPos = this.findValidSpawnPosition('around', 28, 42);
         e.anchor.position.set(nextPos.x, 0, nextPos.z);
         e.moveGoal = null;
