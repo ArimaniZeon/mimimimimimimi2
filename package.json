@@ -1,6 +1,6 @@
 {
   "name": "project-005-3d-shooter",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "private": true,
   "description": "Fan-made 3D character shooter Android app (Portrait & Landscape) with external multi-language JSON localization and GLB character model pipeline.",
   "type": "module",
@@ -22,6 +22,7 @@
     "@capacitor/haptics": "^7.0.0",
     "@capacitor/screen-orientation": "^7.0.0",
     "@capacitor/status-bar": "^7.0.0",
+    "@capgo/capacitor-updater": "^7.0.0",
     "three": "^0.174.0"
   },
   "devDependencies": {

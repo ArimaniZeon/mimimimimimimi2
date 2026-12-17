@@ -20,6 +20,69 @@
       "credits": "lihaohong6 / kotonbu (BlueArchiveModels)"
     },
     {
+      "id": "jtf_mob",
+      "nameKey": "ui:characters.jtfMob",
+      "modelPath": "./assets/models/characters/JTF_Mob.glb",
+      "targetHeight": 1.55,
+      "rotationY": 3.14159265,
+      "sourceUrl": "https://github.com/kotonbu/BlueArchiveModels",
+      "credits": "lihaohong6 / kotonbu (BlueArchiveModels)"
+    },
+    {
+      "id": "genbu_store_mob_ar",
+      "nameKey": "ui:characters.genbuStoreMob",
+      "modelPath": "./assets/models/characters/Genbu_Store_Mob_(AR).glb",
+      "targetHeight": 1.54,
+      "rotationY": 3.14159265,
+      "sourceUrl": "https://github.com/kotonbu/BlueArchiveModels",
+      "credits": "lihaohong6 / kotonbu (BlueArchiveModels)"
+    },
+    {
+      "id": "genbu_store_mob_mg",
+      "nameKey": "ui:characters.genbuStoreMob",
+      "modelPath": "./assets/models/characters/Genbu_Store_Mob_(MG).glb",
+      "targetHeight": 1.54,
+      "rotationY": 3.14159265,
+      "sourceUrl": "https://github.com/kotonbu/BlueArchiveModels",
+      "credits": "lihaohong6 / kotonbu (BlueArchiveModels)"
+    },
+    {
+      "id": "genbu_store_mob_sg",
+      "nameKey": "ui:characters.genbuStoreMob",
+      "modelPath": "./assets/models/characters/Genbu_Store_Mob_(SG).glb",
+      "targetHeight": 1.54,
+      "rotationY": 3.14159265,
+      "sourceUrl": "https://github.com/kotonbu/BlueArchiveModels",
+      "credits": "lihaohong6 / kotonbu (BlueArchiveModels)"
+    },
+    {
+      "id": "genryumon_mob_hg",
+      "nameKey": "ui:characters.genryumonMob",
+      "modelPath": "./assets/models/characters/Genryumon_Mob_(HG).glb",
+      "targetHeight": 1.55,
+      "rotationY": 3.14159265,
+      "sourceUrl": "https://github.com/kotonbu/BlueArchiveModels",
+      "credits": "lihaohong6 / kotonbu (BlueArchiveModels)"
+    },
+    {
+      "id": "genryumon_mob_ar",
+      "nameKey": "ui:characters.genryumonMob",
+      "modelPath": "./assets/models/characters/Genryumon_Mob_(AR).glb",
+      "targetHeight": 1.55,
+      "rotationY": 3.14159265,
+      "sourceUrl": "https://github.com/kotonbu/BlueArchiveModels",
+      "credits": "lihaohong6 / kotonbu (BlueArchiveModels)"
+    },
+    {
+      "id": "genryumon_mob_mg",
+      "nameKey": "ui:characters.genryumonMob",
+      "modelPath": "./assets/models/characters/Genryumon_Mob_(MG).glb",
+      "targetHeight": 1.55,
+      "rotationY": 3.14159265,
+      "sourceUrl": "https://github.com/kotonbu/BlueArchiveModels",
+      "credits": "lihaohong6 / kotonbu (BlueArchiveModels)"
+    },
+    {
       "id": "shiroko",
       "nameKey": "ui:characters.shiroko",
       "modelPath": "./assets/models/characters/Shiroko.glb",

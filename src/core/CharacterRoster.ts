@@ -141,7 +141,7 @@ interface RawCharacterBlock {
 function parseCharactersMarkdown(md: string): ParsedCharacterRoster {
   const lines = md.split(/\r?\n/);
   let currentTopSection = '';
-  let currentSubSection: StatSection = 'character';
+  let currentSubSection: StatSection | 'ignore' = 'character';
   let currentBlock: RawCharacterBlock | null = null;
   const blocks: RawCharacterBlock[] = [];
 
@@ -181,15 +181,21 @@ function parseCharactersMarkdown(md: string): ParsedCharacterRoster {
       continue;
     }
 
-    // ### Sub-section ### (角色能力 / 武器能力)
+    // ### Sub-section ### (角色特性 [ignored for now] / 角色能力 / 武器能力)
     const h3 = line.match(/^###\s+([^#]+?)\s*#*$/);
     if (h3) {
       const title = h3[1].trim();
-      currentSubSection = /武器/.test(title) ? 'weapon' : 'character';
+      if (/特性|特征/.test(title)) {
+        currentSubSection = 'ignore';
+      } else if (/武器/.test(title)) {
+        currentSubSection = 'weapon';
+      } else {
+        currentSubSection = 'character';
+      }
       continue;
     }
 
-    if (!currentBlock) continue;
+    if (!currentBlock || currentSubSection === 'ignore') continue;
 
     // Bullet key：value
     const bullet = line.match(/^-\s*([^：:]+)[：:]\s*(.+)$/);
@@ -374,6 +380,22 @@ export function pickEligibleEnemyForTier(
   }
 
   return null;
+}
+
+/**
+ * Picks a random eligible Elite enemy across Elite1..Elite3, excluding any entry
+ * whose canonical name matches the currently selected playable Student.
+ */
+export function pickRandomEligibleElite(
+  activePlayerCanonicalName: string,
+): EnemyRosterEntry | null {
+  const eliteTiers: readonly EnemyStrengthTier[] = ['Elite1', 'Elite2', 'Elite3'];
+  const pool: EnemyRosterEntry[] = [];
+  for (const tier of eliteTiers) {
+    pool.push(...getEligibleEnemiesForTier(tier, activePlayerCanonicalName));
+  }
+  if (pool.length === 0) return null;
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 /**

@@ -174,6 +174,7 @@
     }
   },
   "changelog": {
+    "v2_4_0": "Added 7 new mob enemies from Characters.md (Weak1 JTF Mob; Weak2 Genbu Store Mob AR/MG & Genryumon Mob HG/AR; Weak3 Genbu Store Mob SG & Genryumon Mob MG) while ignoring the character traits section; fixed Pause View Stats modal z-index so it always appears on top of the pause overlay; updated spawning to a 1s cascade (1 random Weak1/sec -> every 4 Weak1 adds 1 Weak2 -> every 4 Weak2 adds 1 Weak3 -> every 4 Weak3 adds 1 random Elite).",
     "v2_3_0": "Unified all playable Students and Weak/Elite/Boss enemies via BlueArchiveModels/Characters.md (excluding duplicates of the active Student); updated crit damage to Base + Attack × Crit DMG%, added Shots per Attack (shotsPerAttack) multi-shot bursts in Normal_Attack_Ing, redesigned Level-Up panel with top Heal HP (1 SP) and Character/Weapon stat sections, and disabled auto-reload for tactical manual reloading.",
     "v2_2_2": "Rebalanced enemy HP to scale gently in 5-level brackets: first 5 levels (LV 0-4) keep 1.0x base settings, and every 5 levels thereafter increases HP by only +0.1x (1.1x at LV 5-9, 1.2x at LV 10-14, etc.).",
     "v2_2_1": "Resized the Crossroad Shopping District map from 500x500 to 200x200 units with compact 4x4 city blocks, traversable alleys, and tighter endless combat pacing.",
@@ -194,6 +195,9 @@
   "characters": {
     "miyo": "Sakurai Miyo",
     "trinityMob": "Trinity Mob",
+    "jtfMob": "JTF Mob",
+    "genbuStoreMob": "Genbu Store Mob",
+    "genryumonMob": "Genryumon Mob",
     "shiroko": "Sunaookami Shiroko"
   },
   "modal": {
@@ -205,5 +209,15 @@
   "statsView": {
     "title": "Character Stats — Sakurai Miyo",
     "upgradeHint": "Read-only preview. Skill points can be allocated automatically when you level up."
+  },
+  "update": {
+    "title": "New Update Available",
+    "promptMessage": "A newer version ({{latest}}) is available on GitHub (current: {{current}}). Would you like to download and apply the update now?",
+    "sizeLabel": "Size: {{size}}",
+    "later": "Later",
+    "downloadNow": "Download & Update",
+    "downloading": "Downloading update... {{percent}}%",
+    "applying": "Applying update and restarting...",
+    "failed": "Update download failed. Please check your internet connection and try again."
   }
 }

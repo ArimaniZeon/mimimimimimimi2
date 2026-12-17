@@ -75,14 +75,22 @@ export class ModelLoader {
       const gltf = await this.gltfLoader.loadAsync(config.modelPath);
       const model = gltf.scene;
       let bodyMesh: THREE.Object3D | null = null;
+      let fallbackBodyMesh: THREE.Object3D | null = null;
       let hipBone: THREE.Object3D | null = null;
 
       model.traverse((obj) => {
         if (/SkillProp|Dron/i.test(obj.name)) {
           obj.visible = false;
         }
-        if (/Body$/i.test(obj.name) && (obj as THREE.Mesh).isMesh) {
-          bodyMesh = obj;
+        if ((obj as THREE.Mesh).isMesh) {
+          if (/Body$/i.test(obj.name)) {
+            bodyMesh = obj;
+          } else if (
+            !fallbackBodyMesh &&
+            !/Halo|Mouth|Weapon|SkillProp|Dron|Bag|Brazier/i.test(obj.name)
+          ) {
+            fallbackBodyMesh = obj;
+          }
         }
         if (obj.name === 'Bip001' || (!hipBone && /Pelvis$/i.test(obj.name))) {
           hipBone = obj;
@@ -106,7 +114,7 @@ export class ModelLoader {
         }
       });
 
-      this.normalizeModel(model, bodyMesh, hipBone, targetHeight, config.rotationY ?? Math.PI);
+      this.normalizeModel(model, bodyMesh ?? fallbackBodyMesh, hipBone, targetHeight, config.rotationY ?? Math.PI);
 
       const tpl: CachedTemplate = {
         config,

@@ -4,6 +4,12 @@ Version format: **`Ver.X-Y-Z`** (`X` = Major update, `Y` = Minor feature update,
 
 ---
 
+## Ver.2-4-0 (2026-12-17) — Minor Update (7 New Mob Enemies, Cascade Spawner & Pause Stats Layer Fix)
+- **7 New Mob Enemies Added from `Characters.md`**: Bundled and wired `JTF Mob.glb` (`Weak1`), `Genbu Store Mob (AR).glb` / `Genbu Store Mob (MG).glb` / `Genryumon Mob (HG).glb` / `Genryumon Mob (AR).glb` (`Weak2`), and `Genbu Store Mob (SG).glb` / `Genryumon Mob (MG).glb` (`Weak3`) with body-based height normalization, while cleanly ignoring the new `### 角色特性 ###` subsection for now.
+- **Cascade Enemy Spawn Cadence**: Switched endless spawning to a 1-second cascade: 1 random `Weak1` every 1s → every 4 `Weak1` spawns +1 random `Weak2` → every 4 `Weak2` spawns +1 random `Weak3` → every 4 `Weak3` spawns +1 random `Elite` (pooled across `Elite1..3`, excluding the active playable Student).
+- **Pause "View Stats" Layer Fix**: Fixed CSS cascade ordering so `.overlay.stats-view-overlay` (`z-index: 60`) renders cleanly on top of `.pause-overlay` (`z-index: 45`) instead of being hidden behind the pause menu.
+- **GitHub Actions Android APK Build & Interactive Web OTA Hot-Update**: Added `.github/workflows/build-android.yml` generating version-stamped Android APK artifacts (`Mimimimi2-Ver.X-Y-Z.apk`, `versionName`/`versionCode` synced from `package.json`) without creating GitHub Releases, hosted `web-bundle.zip` + `update-manifest.json` via GitHub Pages, and integrated `@capgo/capacitor-updater` manual-mode startup update checks that ask the player before downloading and applying updates with a live progress bar.
+
 ## Ver.2-3-0 (2026-12-17) — Minor Update (Unified Characters.md Roster, Multi-Shot & Manual Reload)
 - **Unified Character Roster (`BlueArchiveModels/Characters.md`)**: Parsed `BlueArchiveModels/Characters.md` live via `CharacterRoster.ts` as the single source of truth for playable `[Student]` characters and `[Weak1..3]` / `[Elite1..3]` / `[Boss1..3]` enemies (including localized names, `.glb` paths, and stats). Automatically excludes any enemy matching the currently selected Student's name (so `Sakurai Miyo` in `Elite1` does not spawn as an enemy while playing Miyo).
 - **Updated Combat Math & Multi-Shot (`shotsPerAttack`)**: Updated critical hit damage formula to `Base Attack + Attack × Crit Damage%` (`100%` = 2×, `200%` = 3×, `500%` = 6×) and added `shotsPerAttack` (`每發射擊彈數`) controlling how many dense bullets fire inside `Normal_Attack_Ing` before `Normal_Attack_End` (Miyo: `1` locked; Shiroko: `3`-round rapid burst!).

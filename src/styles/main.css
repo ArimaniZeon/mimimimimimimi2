@@ -668,10 +668,7 @@ html.needs-landscape .rotate-overlay {
   }
 }
 
-/* Read-only Stats View Modal (z-index above Pause Overlay) */
-.stats-view-overlay {
-  z-index: 52;
-}
+/* Stats View Header & Chips */
 
 .stats-view-title-group {
   display: flex;
@@ -1336,6 +1333,11 @@ html.needs-landscape .rotate-overlay {
   align-items: center;
 }
 
+/* Read-only Stats View Modal MUST sit strictly above Pause Overlay (z-index: 45) and Toast (z-index: 50) */
+.overlay.stats-view-overlay {
+  z-index: 60;
+}
+
 /* Stage Result Overlay MUST come after .overlay with higher specificity so it
    never gets overridden: Miyo 3D model stays unobstructed on LEFT, stats card pushed to RIGHT */
 .overlay.result-overlay {
@@ -1683,8 +1685,116 @@ html.needs-landscape .rotate-overlay {
   flex-shrink: 0;
 }
 
-.confirm-overlay {
-  z-index: 55;
+.overlay.confirm-overlay {
+  z-index: 65;
+}
+
+/* Native OTA App Update Prompt Modal */
+.overlay.update-overlay {
+  z-index: 70;
+}
+
+.update-modal-box {
+  width: min(460px, 92vw);
+}
+
+.update-message {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--milktea-light);
+}
+
+.update-version-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.update-ver-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-milktea);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--milktea);
+}
+
+.update-ver-chip.is-latest {
+  background: rgba(77, 184, 153, 0.24);
+  border-color: var(--mint);
+  color: var(--mint-bright);
+}
+
+.update-ver-arrow {
+  color: var(--mint);
+  font-weight: 800;
+}
+
+.update-size-chip {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--milktea-warm);
+}
+
+.update-notes {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  max-height: 120px;
+  overflow-y: auto;
+  border-radius: 10px;
+  background: rgba(14, 23, 41, 0.6);
+  border: 1px solid rgba(232, 211, 188, 0.2);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  white-space: pre-wrap;
+}
+
+.update-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0 8px;
+}
+
+.update-progress-track {
+  width: 100%;
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.update-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--mint-deep) 0%, var(--mint-bright) 100%);
+  transition: width 0.15s ease;
+}
+
+.update-progress-text {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mint-bright);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.update-error {
+  margin: 8px 0 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(130, 34, 46, 0.45);
+  border: 1px solid rgba(255, 110, 128, 0.6);
+  font-size: 12px;
+  color: #ffd0d6;
 }
 
 .confirm-box {

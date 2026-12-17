@@ -38,6 +38,14 @@ jobs:
       - name: Build production bundle
         run: pnpm build
 
+      - name: Package OTA web-bundle.zip & update-manifest.json for Android live updates
+        run: |
+          rm -f web-bundle.zip
+          (cd dist && zip -r -q ../web-bundle.zip .)
+          mv web-bundle.zip dist/web-bundle.zip
+          node scripts/generate-update-manifest.mjs --bundle-zip=dist/web-bundle.zip --out=dist/update-manifest.json
+          ls -lh dist/web-bundle.zip dist/update-manifest.json
+
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
         with:

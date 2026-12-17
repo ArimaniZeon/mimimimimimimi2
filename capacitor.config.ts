@@ -17,6 +17,14 @@ const config: CapacitorConfig = {
       overlaysWebView: true,
       style: 'DARK',
     },
+    CapacitorUpdater: {
+      autoUpdate: false,
+      statsUrl: '',
+      autoDeleteFailed: true,
+      autoDeletePrevious: true,
+      resetWhenUpdate: true,
+      responseTimeout: 60,
+    },
   },
 };
 

@@ -16,10 +16,12 @@ import {
   getActiveStudent,
   normalizeCanonicalName,
   pickEligibleEnemyForTier,
+  pickRandomEligibleElite,
+  type EnemyRosterEntry,
 } from '../core/CharacterRoster';
 import {
+  CASCADE_SPAWN_CONFIG,
   CROSSROAD_SURVIVOR_RUN,
-  getEndlessSpawnRuleForLevel,
   type SpawnDirection,
   type SurvivorRunDefinition,
 } from '../core/SurvivorRunConfig';
@@ -167,14 +169,17 @@ export class ShooterScene {
   private activeCharacter: LoadedCharacter | null = null;
   private targetLockRing: THREE.Mesh;
 
-  // Endless Level-Driven Enemy Spawner (No Waves; Caps: 20 Weak / 5 Elite / 1 Boss)
+  // Cascade Endless Enemy Spawner (1 Weak1/sec -> 4 Weak1 = 1 Weak2 -> 4 Weak2 = 1 Weak3 -> 4 Weak3 = 1 random Elite)
+  // Concurrent Field Caps: max 20 Weak / 5 Elite / 1 Boss
   private activePlayerCanonicalName = getActiveStudent('miyo').canonicalName;
   private playerLevel = 0;
-  private weakCycleIndex = 0;
-  private eliteCycleIndex = 0;
-  private weakSpawnTimer = 0;
-  private eliteSpawnTimer = 0;
-  private bossSpawnTimer = 0;
+  private weak1SpawnTimer = CASCADE_SPAWN_CONFIG.weak1IntervalSec;
+  private weak1SpawnedCount = 0;
+  private weak2SpawnedCount = 0;
+  private weak3SpawnedCount = 0;
+  private pendingWeak2Spawns = 0;
+  private pendingWeak3Spawns = 0;
+  private pendingEliteSpawns = 0;
   private nextEnemyUid = 1;
   private animFrameCounter = 0;
   private enemies: EnemyRuntime[] = [];
@@ -410,19 +415,9 @@ export class ShooterScene {
     this.callbacks.onHpChange(this.hp, this.playerStats.maxHp);
   }
 
-  /** Syncs current player level to the Endless Level-Driven Spawner */
+  /** Syncs current player level (used for gentle 5-level bracket enemy scaling) */
   setPlayerLevel(level: number): void {
-    const prevRule = getEndlessSpawnRuleForLevel(this.playerLevel);
     this.playerLevel = Math.max(0, Math.floor(level));
-    const nextRule = getEndlessSpawnRuleForLevel(this.playerLevel);
-
-    // When a stronger category newly unlocks, bring its first unit in promptly!
-    if (prevRule.eliteCycle.length === 0 && nextRule.eliteCycle.length > 0) {
-      this.eliteSpawnTimer = Math.min(this.eliteSpawnTimer, 1.5);
-    }
-    if (prevRule.bossTier === null && nextRule.bossTier !== null) {
-      this.bossSpawnTimer = Math.min(this.bossSpawnTimer, 2.5);
-    }
   }
 
   startSurvivorRun(
@@ -430,8 +425,13 @@ export class ShooterScene {
     initial?: Partial<ShooterStateSnapshot> & { level?: number },
   ): void {
     this.playerLevel = Math.max(0, Math.floor(initial?.level ?? 0));
-    this.weakCycleIndex = 0;
-    this.eliteCycleIndex = 0;
+    this.weak1SpawnTimer = CASCADE_SPAWN_CONFIG.weak1IntervalSec;
+    this.weak1SpawnedCount = 0;
+    this.weak2SpawnedCount = 0;
+    this.weak3SpawnedCount = 0;
+    this.pendingWeak2Spawns = 0;
+    this.pendingWeak3Spawns = 0;
+    this.pendingEliteSpawns = 0;
 
     this.kills = Math.max(0, initial?.kills ?? 0);
     this.score = Math.max(0, initial?.score ?? 0);
@@ -461,19 +461,6 @@ export class ShooterScene {
 
     this.enterPhase('idle');
     this.emitHudState();
-
-    // Seed initial enemies immediately according to current player level (no wave banners!)
-    const rule = getEndlessSpawnRuleForLevel(this.playerLevel);
-    this.weakSpawnTimer = rule.weakIntervalSec * 0.7;
-    this.eliteSpawnTimer = rule.eliteIntervalSec > 0 ? Math.min(3.0, rule.eliteIntervalSec) : 0;
-    this.bossSpawnTimer = rule.bossIntervalSec > 0 ? Math.min(5.0, rule.bossIntervalSec) : 0;
-
-    const dirs: SpawnDirection[] = ['north', 'east', 'west'];
-    for (let i = 0; i < 3; i += 1) {
-      const tier = rule.weakCycle[this.weakCycleIndex % rule.weakCycle.length];
-      this.weakCycleIndex += 1;
-      this.spawnEnemyTier(tier, dirs[i % dirs.length], 22, 30);
-    }
   }
 
   getStateSnapshot(): ShooterStateSnapshot {
@@ -664,7 +651,15 @@ export class ShooterScene {
     if (!rosterEntry) {
       return false;
     }
+    return this.spawnEnemyEntry(rosterEntry, direction, minDist, maxDist);
+  }
 
+  private spawnEnemyEntry(
+    rosterEntry: EnemyRosterEntry,
+    direction: SpawnDirection,
+    minDist: number,
+    maxDist: number,
+  ): boolean {
     const aliveCounts = this.countAliveByCategory();
     if (aliveCounts[rosterEntry.category] >= MAX_CONCURRENT_ENEMIES[rosterEntry.category]) {
       return false;
@@ -1453,6 +1448,61 @@ export class ShooterScene {
   // =========================================================================
   // Endless Level-Driven Spawn Director & Multi-Enemy AI (Caps: 20/5/1)
   // =========================================================================
+  private flushPendingCascadeSpawns(counts: Record<EnemyCategory, number>): void {
+    let progressed = true;
+    while (progressed) {
+      progressed = false;
+
+      // 1. Pending random Elite (pooled across Elite1..Elite3, excluding active Student)
+      while (this.pendingEliteSpawns > 0 && counts.elite < MAX_CONCURRENT_ENEMIES.elite) {
+        const eliteEntry = pickRandomEligibleElite(this.activePlayerCanonicalName);
+        if (!eliteEntry) {
+          this.pendingEliteSpawns = 0;
+          break;
+        }
+        if (this.spawnEnemyEntry(eliteEntry, 'around', 26, 40)) {
+          this.pendingEliteSpawns -= 1;
+          counts.elite += 1;
+          progressed = true;
+        } else {
+          break;
+        }
+      }
+
+      // 2. Pending random Weak3 (every 4 Weak3 spawned -> +1 random Elite)
+      while (this.pendingWeak3Spawns > 0 && counts.weak < MAX_CONCURRENT_ENEMIES.weak) {
+        if (this.spawnEnemyTier('Weak3', 'around', 24, 38)) {
+          this.pendingWeak3Spawns -= 1;
+          counts.weak += 1;
+          this.weak3SpawnedCount += 1;
+          if (this.weak3SpawnedCount >= CASCADE_SPAWN_CONFIG.weak3PerElite) {
+            this.weak3SpawnedCount -= CASCADE_SPAWN_CONFIG.weak3PerElite;
+            this.pendingEliteSpawns += 1;
+          }
+          progressed = true;
+        } else {
+          break;
+        }
+      }
+
+      // 3. Pending random Weak2 (every 4 Weak2 spawned -> +1 random Weak3)
+      while (this.pendingWeak2Spawns > 0 && counts.weak < MAX_CONCURRENT_ENEMIES.weak) {
+        if (this.spawnEnemyTier('Weak2', 'around', 24, 38)) {
+          this.pendingWeak2Spawns -= 1;
+          counts.weak += 1;
+          this.weak2SpawnedCount += 1;
+          if (this.weak2SpawnedCount >= CASCADE_SPAWN_CONFIG.weak2PerWeak3) {
+            this.weak2SpawnedCount -= CASCADE_SPAWN_CONFIG.weak2PerWeak3;
+            this.pendingWeak3Spawns += 1;
+          }
+          progressed = true;
+        } else {
+          break;
+        }
+      }
+    }
+  }
+
   private updateWaveAndEnemies(dt: number): void {
     const pPos = this.playerAnchor.position;
 
@@ -1476,46 +1526,32 @@ export class ShooterScene {
       return;
     }
 
-    const rule = getEndlessSpawnRuleForLevel(this.playerLevel);
     const counts = this.countAliveByCategory();
 
-    // 1. Weak Spawner (max 20 concurrent; exact Weak1 / Weak2 / Weak3 ratios per level)
-    const weakCap = Math.min(rule.targetWeakCount, MAX_CONCURRENT_ENEMIES.weak);
-    if (counts.weak < weakCap && rule.weakCycle.length > 0) {
-      this.weakSpawnTimer -= dt;
-      if (this.weakSpawnTimer <= 0) {
-        const tier = rule.weakCycle[this.weakCycleIndex % rule.weakCycle.length];
-        this.weakCycleIndex += 1;
-        this.spawnEnemyTier(tier, 'around', 24, 38);
-        this.weakSpawnTimer = rule.weakIntervalSec;
-      }
-    } else {
-      this.weakSpawnTimer = Math.max(this.weakSpawnTimer, 0.35);
-    }
+    // Flush any queued higher-tier cascade spawns (Elite -> Weak3 -> Weak2) first when slots are free
+    this.flushPendingCascadeSpawns(counts);
 
-    // 2. Elite Spawner (max 5 concurrent; skips tiers empty or excluded by active Student)
-    const eliteCap = Math.min(rule.targetEliteCount, MAX_CONCURRENT_ENEMIES.elite);
-    if (rule.eliteCycle.length > 0 && counts.elite < eliteCap) {
-      this.eliteSpawnTimer -= dt;
-      if (this.eliteSpawnTimer <= 0) {
-        for (let tries = 0; tries < rule.eliteCycle.length; tries += 1) {
-          const tier = rule.eliteCycle[this.eliteCycleIndex % rule.eliteCycle.length];
-          this.eliteCycleIndex += 1;
-          if (this.spawnEnemyTier(tier, 'around', 26, 40)) {
-            break;
+    // Weak1: 1 random Weak1 every 1.0s; every 4 Weak1 -> +1 Weak2 -> every 4 Weak2 -> +1 Weak3 -> every 4 Weak3 -> +1 random Elite
+    if (
+      counts.weak < MAX_CONCURRENT_ENEMIES.weak &&
+      this.pendingWeak2Spawns === 0 &&
+      this.pendingWeak3Spawns === 0
+    ) {
+      this.weak1SpawnTimer -= dt;
+      if (this.weak1SpawnTimer <= 0) {
+        if (this.spawnEnemyTier('Weak1', 'around', 22, 36)) {
+          counts.weak += 1;
+          this.weak1SpawnedCount += 1;
+          if (this.weak1SpawnedCount >= CASCADE_SPAWN_CONFIG.weak1PerWeak2) {
+            this.weak1SpawnedCount -= CASCADE_SPAWN_CONFIG.weak1PerWeak2;
+            this.pendingWeak2Spawns += 1;
+            this.flushPendingCascadeSpawns(counts);
           }
         }
-        this.eliteSpawnTimer = rule.eliteIntervalSec;
+        this.weak1SpawnTimer = CASCADE_SPAWN_CONFIG.weak1IntervalSec;
       }
-    }
-
-    // 3. Boss Spawner (max 1 concurrent; spawns only when Boss tier is populated in Characters.md)
-    if (rule.bossTier !== null && counts.boss < MAX_CONCURRENT_ENEMIES.boss) {
-      this.bossSpawnTimer -= dt;
-      if (this.bossSpawnTimer <= 0) {
-        this.spawnEnemyTier(rule.bossTier, 'around', 30, 42);
-        this.bossSpawnTimer = rule.bossIntervalSec;
-      }
+    } else {
+      this.weak1SpawnTimer = Math.min(this.weak1SpawnTimer, CASCADE_SPAWN_CONFIG.weak1IntervalSec);
     }
   }
 

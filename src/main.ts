@@ -24,6 +24,7 @@ import {
 } from './core/CombatStats';
 import { CROSSROAD_SURVIVOR_RUN } from './core/SurvivorRunConfig';
 import { GAME_VERSION } from './core/VersionInfo';
+import { AppUpdater, formatByteSizeMB, type AvailableUpdate } from './core/AppUpdater';
 import { I18nManager } from './i18n/I18nManager';
 import { ModelLoader } from './game/ModelLoader';
 import {
@@ -62,6 +63,10 @@ function formatDurationMMSS(totalSeconds: number): string {
 }
 
 async function bootstrap(): Promise<void> {
+  // Immediately mark current native bundle as healthy to prevent OTA rollback
+  const appUpdater = new AppUpdater();
+  void appUpdater.notifyReady();
+
   registerPwaServiceWorker();
 
   const viewport = document.getElementById('game-viewport')!;
@@ -148,6 +153,20 @@ async function bootstrap(): Promise<void> {
   const aboutOverlay = document.getElementById('about-overlay')!;
   const aboutVersionNumber = document.getElementById('about-version-number')!;
   const btnAboutClose = document.getElementById('btn-about-close')!;
+
+  // Native OTA App Update Prompt Elements
+  const updateOverlay = document.getElementById('update-overlay')!;
+  const updateMessage = document.getElementById('update-message')!;
+  const updateCurrentVer = document.getElementById('update-current-ver')!;
+  const updateLatestVer = document.getElementById('update-latest-ver')!;
+  const updateSizeChip = document.getElementById('update-size-chip')!;
+  const updateNotes = document.getElementById('update-notes')!;
+  const updateProgressWrap = document.getElementById('update-progress-wrap')!;
+  const updateProgressFill = document.getElementById('update-progress-fill') as HTMLElement;
+  const updateProgressText = document.getElementById('update-progress-text')!;
+  const updateError = document.getElementById('update-error')!;
+  const btnUpdateLater = document.getElementById('btn-update-later') as HTMLButtonElement;
+  const btnUpdateDownload = document.getElementById('btn-update-download') as HTMLButtonElement;
 
   // 1. Initialize Localization, Save, Settings & Audio
   const i18n = new I18nManager();
@@ -1047,6 +1066,89 @@ async function bootstrap(): Promise<void> {
     if (inGameplay && !isPaused) scene.setInputBlocked(false);
   });
 
+  // 10.5. Native OTA Update Prompt (Asks player before downloading new version from GitHub)
+  let pendingUpdate: AvailableUpdate | null = null;
+  let isUpdatingBundle = false;
+
+  const renderUpdatePrompt = (update: AvailableUpdate) => {
+    updateMessage.textContent = i18n.t('ui:update.promptMessage', {
+      current: update.currentDisplayVersion,
+      latest: update.displayVersion,
+    });
+    updateCurrentVer.textContent = update.currentDisplayVersion;
+    updateLatestVer.textContent = update.displayVersion;
+
+    const sizeLabel = formatByteSizeMB(update.sizeBytes);
+    if (sizeLabel) {
+      updateSizeChip.textContent = i18n.t('ui:update.sizeLabel', { size: sizeLabel });
+      updateSizeChip.classList.remove('hidden');
+    } else {
+      updateSizeChip.classList.add('hidden');
+    }
+
+    if (update.notes) {
+      updateNotes.textContent = update.notes;
+      updateNotes.classList.remove('hidden');
+    } else {
+      updateNotes.classList.add('hidden');
+    }
+  };
+
+  const openUpdatePrompt = (update: AvailableUpdate) => {
+    pendingUpdate = update;
+    isUpdatingBundle = false;
+    renderUpdatePrompt(update);
+    updateProgressWrap.classList.add('hidden');
+    updateProgressFill.style.width = '0%';
+    updateProgressText.textContent = '0%';
+    updateError.classList.add('hidden');
+    btnUpdateLater.disabled = false;
+    btnUpdateDownload.disabled = false;
+    updateOverlay.classList.remove('hidden');
+  };
+
+  btnUpdateLater.addEventListener('click', () => {
+    if (isUpdatingBundle) return;
+    audio.playUiClick();
+    updateOverlay.classList.add('hidden');
+  });
+
+  btnUpdateDownload.addEventListener('click', async () => {
+    if (!pendingUpdate || isUpdatingBundle) return;
+    audio.playUiClick();
+    isUpdatingBundle = true;
+    btnUpdateLater.disabled = true;
+    btnUpdateDownload.disabled = true;
+    updateError.classList.add('hidden');
+    updateProgressWrap.classList.remove('hidden');
+    updateProgressFill.style.width = '0%';
+    updateProgressText.textContent = i18n.t('ui:update.downloading', { percent: 0 });
+
+    try {
+      await appUpdater.downloadAndApply(pendingUpdate, (percent) => {
+        updateProgressFill.style.width = `${percent}%`;
+        updateProgressText.textContent =
+          percent >= 100
+            ? i18n.t('ui:update.applying')
+            : i18n.t('ui:update.downloading', { percent });
+      });
+    } catch (err) {
+      console.warn('[AppUpdater] Update download failed:', err);
+      isUpdatingBundle = false;
+      btnUpdateLater.disabled = false;
+      btnUpdateDownload.disabled = false;
+      updateError.textContent = i18n.t('ui:update.failed');
+      updateError.classList.remove('hidden');
+    }
+  });
+
+  // Check GitHub for a newer OTA bundle on native app startup (non-blocking)
+  void appUpdater.checkForUpdate().then((available) => {
+    if (available && !inGameplay) {
+      openUpdatePrompt(available);
+    }
+  });
+
   // 11. Live Language Switch Listener
   i18n.onChange(() => {
     document.title = i18n.t('ui:game.title');
@@ -1063,6 +1165,9 @@ async function bootstrap(): Promise<void> {
     }
     if (!storyOverlay.classList.contains('hidden')) {
       renderStoryLine();
+    }
+    if (pendingUpdate && !updateOverlay.classList.contains('hidden')) {
+      renderUpdatePrompt(pendingUpdate);
     }
   });
 
@@ -1090,7 +1195,8 @@ async function bootstrap(): Promise<void> {
     !storyOverlay.classList.contains('hidden') ||
     !resultOverlay.classList.contains('hidden') ||
     !upgradeOverlay.classList.contains('hidden') ||
-    !confirmUpgradeOverlay.classList.contains('hidden');
+    !confirmUpgradeOverlay.classList.contains('hidden') ||
+    !updateOverlay.classList.contains('hidden');
 
   window.addEventListener('keydown', (e) => {
     if (!inGameplay || isBlockingModalOpen()) return;
