@@ -64,7 +64,6 @@ async function bootstrap(): Promise<void> {
   const btnTitleAbout = document.getElementById('btn-title-about') as HTMLButtonElement;
 
   // Gameplay Minimal Floating HUD & Controls
-  const crosshair = document.getElementById('crosshair')!;
   const combatFeedbackEl = document.getElementById('combat-feedback')!;
   const hudStatusTrigger = document.getElementById('hud-status-trigger') as HTMLButtonElement;
   const hudScoreBox = document.getElementById('hud-score-box')!;
@@ -74,7 +73,6 @@ async function bootstrap(): Promise<void> {
   const playerHpFill = document.getElementById('player-hp-fill') as HTMLElement;
   const statScore = document.getElementById('stat-score')!;
   const joystickEl = document.getElementById('virtual-joystick')!;
-  const btnCoverToggle = document.getElementById('btn-cover-toggle') as HTMLButtonElement;
   const aimFirePadEl = document.getElementById('aim-fire-pad')!;
   const btnReload = document.getElementById('btn-reload') as HTMLButtonElement;
   const statAmmo = document.getElementById('stat-ammo')!;
@@ -274,25 +272,11 @@ async function bootstrap(): Promise<void> {
     bestStageRanks,
   });
 
-  // 4. Initialize 3D Street Shooter Scene (Miyo vs Multi-Wave Enemies, Pure Unlit)
+  // 4. Initialize 3D Survivor-like Street Shooter Scene (Miyo Auto-Aim vs Multi-Wave Enemies, Pure Unlit)
   const MIYO_CHARACTER_ID = 'miyo';
   let inGameplay = false;
   let isPaused = false;
-  let currentCover = false;
-  let canUseCover = false;
   let lastResult: StageResultSummary | null = null;
-
-  const syncCoverButton = () => {
-    const available = currentCover || canUseCover;
-    btnCoverToggle.disabled = !available;
-    btnCoverToggle.setAttribute('aria-disabled', String(!available));
-    btnCoverToggle.classList.toggle('is-unavailable', !available);
-    btnCoverToggle.classList.toggle('is-cover-active', currentCover);
-    btnCoverToggle.setAttribute(
-      'aria-label',
-      i18n.t(currentCover ? 'ui:buttons.standUp' : 'ui:buttons.cover'),
-    );
-  };
 
   const renderResultCard = (summary: StageResultSummary) => {
     const titleKey =
@@ -334,12 +318,10 @@ async function bootstrap(): Promise<void> {
   };
 
   const scene = new ShooterScene(viewport, {
-    onAmmoChange: (ammo, _maxAmmo, reloading, coolingDown) => {
+    onAmmoChange: (ammo, _maxAmmo, reloading) => {
       statAmmo.textContent = reloading ? '...' : String(ammo);
       btnReload.classList.toggle('is-empty', ammo === 0);
       btnReload.classList.toggle('is-reloading', reloading);
-      crosshair.classList.toggle('is-cd', reloading || coolingDown);
-      aimFirePadEl.classList.toggle('is-cd', reloading || coolingDown);
     },
     onHpChange: (hp, maxHp) => {
       statHp.textContent = `${hp} / ${maxHp}`;
@@ -349,14 +331,6 @@ async function bootstrap(): Promise<void> {
     },
     onScoreChange: (score) => {
       statScore.textContent = String(score);
-    },
-    onCoverChange: (inCover) => {
-      currentCover = inCover;
-      syncCoverButton();
-    },
-    onCoverProximityChange: (nearCover) => {
-      canUseCover = nearCover;
-      syncCoverButton();
     },
     onShotFired: () => {
       audio.playShot();
@@ -409,7 +383,6 @@ async function bootstrap(): Promise<void> {
       joystick.reset();
       aimFirePad.reset();
       pauseOverlay.classList.add('hidden');
-      crosshair.classList.add('hidden');
       combatFeedbackEl.classList.add('hidden');
       hudStatusTrigger.classList.add('hidden');
       hudScoreBox.classList.add('hidden');
@@ -427,10 +400,9 @@ async function bootstrap(): Promise<void> {
     scene.setJoystickVector(x, y);
   });
 
-  // Bottom-right Circular Aim/Fire Pad (Hold/Drag = Aim, Quick Tap & Release = Fire)
+  // Bottom-right Circular Camera Look Pad (Camera Rotation Only)
   const aimFirePad = new AimFirePad(aimFirePadEl, {
-    onAimDelta: (dx, dy) => scene.applyLookDelta(dx, dy, true),
-    onQuickTapFire: () => scene.triggerFire(),
+    onLookDelta: (dx, dy) => scene.applyLookDelta(dx, dy, true),
   });
 
   scene.updateViewport(orientation.getMetrics());
@@ -457,7 +429,6 @@ async function bootstrap(): Promise<void> {
     document.body.classList.add('is-playing');
     scene.setPaused(false);
     scene.setInputBlocked(false);
-    scene.requestDesktopPointerLock();
   };
 
   document.addEventListener('visibilitychange', () => {
@@ -493,7 +464,6 @@ async function bootstrap(): Promise<void> {
     resultOverlay.classList.add('hidden');
     upgradeOverlay.classList.add('hidden');
     confirmUpgradeOverlay.classList.add('hidden');
-    crosshair.classList.remove('hidden');
     hudStatusTrigger.classList.remove('hidden');
     hudScoreBox.classList.remove('hidden');
     controlsLayer.classList.remove('hidden');
@@ -501,8 +471,6 @@ async function bootstrap(): Promise<void> {
     scene.setSceneMode('playing');
     scene.setPaused(false);
     scene.setInputBlocked(false);
-    scene.requestDesktopPointerLock();
-    syncCoverButton();
   };
 
   const renderStageSelect = () => {
@@ -571,7 +539,6 @@ async function bootstrap(): Promise<void> {
     resultOverlay.classList.add('hidden');
     upgradeOverlay.classList.add('hidden');
     confirmUpgradeOverlay.classList.add('hidden');
-    crosshair.classList.add('hidden');
     combatFeedbackEl.classList.add('hidden');
     hudStatusTrigger.classList.add('hidden');
     hudScoreBox.classList.add('hidden');
@@ -597,7 +564,6 @@ async function bootstrap(): Promise<void> {
     stageSelectOverlay.classList.add('hidden');
     upgradeOverlay.classList.add('hidden');
     confirmUpgradeOverlay.classList.add('hidden');
-    crosshair.classList.add('hidden');
     combatFeedbackEl.classList.add('hidden');
     hudStatusTrigger.classList.add('hidden');
     hudScoreBox.classList.add('hidden');
@@ -944,7 +910,6 @@ async function bootstrap(): Promise<void> {
     document.title = i18n.t('ui:game.title');
     settingsLanguageSelect.value = i18n.getCurrentLanguage();
     renderAudioSettings();
-    syncCoverButton();
     if (!upgradeOverlay.classList.contains('hidden')) {
       renderUpgradeModal();
     }
@@ -959,19 +924,13 @@ async function bootstrap(): Promise<void> {
     }
   });
 
-  // 13. Touch Action Sub-Buttons
-  btnCoverToggle.addEventListener('click', () => {
-    if (btnCoverToggle.disabled || isPaused) return;
-    audio.playUiClick();
-    scene.toggleCover();
-  });
-
+  // 13. Touch Reload Button (Manual Reload anytime; Auto-Reload when magazine empties)
   btnReload.addEventListener('click', () => {
     if (isPaused) return;
     scene.triggerReload();
   });
 
-  // 14. PC Keyboard Controls
+  // 14. PC Keyboard Controls (WASD Move, R Manual Reload, Esc/P Pause)
   const keyToMove: Record<string, 'up' | 'down' | 'left' | 'right'> = {
     KeyW: 'up',
     ArrowUp: 'up',
@@ -1007,18 +966,13 @@ async function bootstrap(): Promise<void> {
 
     if (isPaused) return;
 
-    if (e.repeat && (e.code === 'KeyC' || e.code === 'KeyE' || e.code === 'KeyR')) {
+    if (e.repeat && e.code === 'KeyR') {
       return;
     }
 
     const dir = keyToMove[e.code];
     if (dir) {
       scene.setMoveDirection(dir, true);
-    } else if (e.code === 'KeyC' || e.code === 'KeyE') {
-      scene.toggleCover();
-    } else if (e.code === 'Space') {
-      e.preventDefault();
-      scene.triggerFire();
     } else if (e.code === 'KeyR') {
       scene.triggerReload();
     }

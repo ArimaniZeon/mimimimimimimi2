@@ -438,14 +438,10 @@ export function buildJapaneseStreetMap(): StreetMapData {
     });
   };
 
-  // Strategic street cover positions along the Japanese street
-  addCoverObject('cover-barricade-left', -2.8, -3.5, 2.3, 1.05, 0.72, 'concrete');
-  addCoverObject('cover-barricade-right', 2.9, -7.2, 2.4, 1.05, 0.72, 'concrete');
-  addCoverObject('cover-planter-left', -4.2, -13.5, 2.1, 1.08, 0.82, 'planter');
-  addCoverObject('cover-crates-center', 0.4, -17.5, 2.2, 1.02, 0.9, 'crates');
-  addCoverObject('cover-keivan-right', 3.4, -23.0, 2.9, 1.48, 1.35, 'keivan');
-  addCoverObject('cover-planter-mid', -3.2, -29.5, 2.3, 1.08, 0.82, 'planter');
-  addCoverObject('cover-barricade-far', 1.6, -35.5, 2.5, 1.05, 0.72, 'concrete');
+  // Keep only a few well-spaced street obstacles for open Survivor-like kiting (no crouching/cover interaction)
+  addCoverObject('cover-barricade-left', -3.2, -5.5, 2.2, 1.05, 0.72, 'concrete');
+  addCoverObject('cover-keivan-right', 3.4, -20.5, 2.8, 1.48, 1.35, 'keivan');
+  addCoverObject('cover-planter-mid', -3.2, -33.0, 2.2, 1.08, 0.82, 'planter');
 
   return {
     root,

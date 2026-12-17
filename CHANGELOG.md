@@ -4,6 +4,12 @@ Version format: **`Ver.X-Y-Z`** (`X` = Major update, `Y` = Minor feature update,
 
 ---
 
+## Ver.2-0-0 (2026-12-17) — Major Update (Survivor-Like Mode)
+- **Genre Shift to 3D Survivor-Like Action Shooter**: Removed cover/crouch/kneel mechanics and the left-side blue Cover button; kept only 3 spaced street obstacles for open kiting (approaching them never triggers crouching).
+- **Auto-Aim & Auto-Fire Combat**: Miyo automatically locks onto the closest alive enemy within `maxRange` (with a glowing mint-green ground lock ring) and fires automatically using the full original animation chain (`Normal_Attack_Start → Normal_Attack_Ing → Normal_Attack_Delay → Normal_Attack_End`). Moving with the joystick responsively interrupts to dodge bullets.
+- **Auto & Manual Reload**: Automatically triggers `Normal_Reload` when the magazine runs dry; the green circular Reload button (and `R` key) remains available for early manual reloads.
+- **Camera-Only Right Orb**: Converted the bottom-right circle strictly to camera orbit/view control and removed the manual red shooting crosshair.
+
 ## Ver.1-2-1 (2026-12-16) — Bugfix
 - **Fixed Trinity Mob Hitbox Desync Bug**: `ModelLoader.normalizeModel` previously centered X/Z on the raw mesh bounding box, which shifted `Trinity_Mob.glb` by `-0.564m` off-center (outside its `0.44m` hitbox!) due to baked off-axis phone/bag props in `NP0024_Body`. Now centers strictly on the character's pelvis bone (`Bip001`), aligning the visual body 1:1 with the hitbox (`0, y, 0`).
 - **Fixed Cover Invincibility & Camera Ray Reach**: Removed unconditional `shieldedByCover` invincibility so flanking/headshots register accurately via physical cover raycast, and added camera-offset slack to `raycaster.far` before exact muzzle-to-target `maxRange` checking.

@@ -19,7 +19,6 @@ import {
 import type { LoadedCharacter } from './ModelLoader';
 import {
   buildJapaneseStreetMap,
-  type CoverSpot,
   type StreetMapData,
 } from './JapaneseStreetMap';
 
@@ -62,8 +61,6 @@ export interface ShooterCallbacks {
   onAmmoChange: (ammo: number, maxAmmo: number, reloading: boolean, coolingDown: boolean) => void;
   onHpChange: (hp: number, maxHp: number) => void;
   onScoreChange: (score: number, hits: number) => void;
-  onCoverChange: (inCover: boolean) => void;
-  onCoverProximityChange: (canUseCover: boolean) => void;
   onShotFired: () => void;
   onEnemyShotFired: () => void;
   onWaveStart: (waveNumber: number, totalWaves: number, bannerKey?: string) => void;
@@ -78,8 +75,6 @@ type ActionPhase =
   | 'idle'
   | 'move'
   | 'move_end'
-  | 'cover_enter'
-  | 'kneel_idle'
   | 'attack_start'
   | 'attack_ing'
   | 'attack_delay'
@@ -91,7 +86,6 @@ type ActionPhase =
 interface EnemyBolt {
   mesh: THREE.Mesh;
   attackerStats: CombatantStats;
-  attackerCover: CoverSpot | null;
   velocity: THREE.Vector3;
   traveled: number;
   maxRange: number;
@@ -117,12 +111,9 @@ interface EnemyRuntime {
   phaseTimer: number;
   shotFiredThisPhase: boolean;
   bufferedNextShot: boolean;
-  inCover: boolean;
-  activeCover: CoverSpot | null;
   burstRemaining: number;
   decisionTimer: number;
   moveGoal: THREE.Vector3 | null;
-  pendingCover: CoverSpot | null;
   strafeSign: number;
   removed: boolean;
 }
@@ -134,9 +125,8 @@ interface PendingEnemySpawn {
 
 const PLAYER_RADIUS = 0.36;
 const ENEMY_RADIUS = 0.36;
-const COVER_DETECT_DISTANCE = 2.6;
-const BASE_MOVE_SPEED = 4.6;
-const ENEMY_BASE_MOVE_SPEED = 4.1;
+const BASE_MOVE_SPEED = 4.8;
+const ENEMY_BASE_MOVE_SPEED = 4.0;
 const STANDBY_IDLE_SECONDS = 8.0;
 const ATTACK_ING_SHOT_TIME = 0.08;
 const ATTACK_ING_DURATION = 0.42;
@@ -155,6 +145,7 @@ export class ShooterScene {
   private streetMap: StreetMapData;
   private playerAnchor = new THREE.Group();
   private activeCharacter: LoadedCharacter | null = null;
+  private targetLockRing: THREE.Mesh;
 
   // Multi-enemy & Wave Management
   private currentStage: StageDefinition = getStageById('stage-1');
@@ -167,36 +158,29 @@ export class ShooterScene {
   private enemyBolts: EnemyBolt[] = [];
   private tracers: TracerBeam[] = [];
 
-  private raycaster = new THREE.Raycaster();
-  private screenCenter = new THREE.Vector2(0, 0);
-
   private sceneMode: SceneMode = 'title';
   private resultRank: ResultRank = 'victory';
   private paused = false;
 
-  // Camera & Character Orientation
+  // Camera & Character Orientation (Survivor-like spacious orbit camera)
   private cameraYaw = 0;
-  private cameraPitch = -0.04;
+  private cameraPitch = -0.22;
   private characterFacingYaw = 0;
-  private smoothOffset = new THREE.Vector3(0.58, 1.56, 2.85);
-  private smoothCamPos = new THREE.Vector3(0, 1.6, 8.2);
-  private smoothLookAt = new THREE.Vector3(0, 1.1, 0);
-  private currentFov = 54;
+  private smoothCamPos = new THREE.Vector3(0, 2.4, 9.6);
+  private smoothLookAt = new THREE.Vector3(0, 1.0, 0);
+  private currentFov = 56;
   private inputBlocked = false;
 
   // Dual Input Sources (Keyboard WASD + Mobile Circular Orb Joystick)
   private keyMove = { up: false, down: false, left: false, right: false };
   private stickMove = { x: 0, y: 0 };
 
-  // Player Combat & Animation Phase State Machine
+  // Player Auto-Combat State Machine (No cover/crouch)
   private phase: ActionPhase = 'idle';
   private phaseTimer = 0;
   private shotFiredThisPhase = false;
-  private bufferedNextShot = false;
-  private inCover = false;
-  private activeCover: CoverSpot | null = null;
-  private nearCoverState = false;
   private idleTimer = 0;
+  private lockedTargetUid = -1;
 
   // Player Dynamic Stats (driven by Upgrade System)
   private playerStats: CombatantStats = computeMiyoStats(createDefaultUpgradeLevels());
@@ -205,14 +189,11 @@ export class ShooterScene {
   private score = 0;
   private hits = 0;
 
-  // Pointer Look (PC Pointer Lock + Hover Fallback + Touch Swipe)
+  // Pointer Look (Camera rotation ONLY — no manual shooting on click)
   private isDragging = false;
   private activeDragPointerId = -1;
   private lastPointerX = 0;
   private lastPointerY = 0;
-  private hasHoverPos = false;
-  private lastHoverX = 0;
-  private lastHoverY = 0;
   private rafId = 0;
 
   constructor(container: HTMLElement, callbacks: ShooterCallbacks) {
@@ -221,9 +202,9 @@ export class ShooterScene {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x223047);
-    this.scene.fog = new THREE.Fog(0x223047, 26, 82);
+    this.scene.fog = new THREE.Fog(0x223047, 28, 86);
 
-    this.camera = new THREE.PerspectiveCamera(54, 16 / 9, 0.1, 140);
+    this.camera = new THREE.PerspectiveCamera(56, 16 / 9, 0.1, 145);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -238,6 +219,20 @@ export class ShooterScene {
 
     this.playerAnchor.position.set(0, 0, 5.5);
     this.scene.add(this.playerAnchor);
+
+    // Fluorescent mint-green target lock ring placed under Miyo's auto-aimed closest enemy
+    const ringGeo = new THREE.RingGeometry(0.52, 0.66, 28);
+    ringGeo.rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x5dff9e,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.targetLockRing = new THREE.Mesh(ringGeo, ringMat);
+    this.targetLockRing.visible = false;
+    this.scene.add(this.targetLockRing);
 
     this.bindPointerControls();
     this.emitHudState();
@@ -256,7 +251,6 @@ export class ShooterScene {
 
   destroy(): void {
     window.cancelAnimationFrame(this.rafId);
-    this.exitPointerLock();
     this.clearAllEnemies();
     this.renderer.dispose();
   }
@@ -306,8 +300,6 @@ export class ShooterScene {
       this.clearAllInputs();
       this.isDragging = false;
       this.activeDragPointerId = -1;
-      this.hasHoverPos = false;
-      this.exitPointerLock();
     } else {
       this.clock.getDelta();
     }
@@ -323,28 +315,22 @@ export class ShooterScene {
     if (mode === 'title') {
       this.isDragging = false;
       this.activeDragPointerId = -1;
-      this.exitPointerLock();
       this.clearAllInputs();
       this.clearProjectiles();
       this.clearAllEnemies();
-      this.inCover = false;
-      this.activeCover = null;
+      this.targetLockRing.visible = false;
       this.phase = 'idle';
       this.playerAnchor.position.set(0, 0, 5.5);
       this.playerAnchor.rotation.set(0, 0, 0);
       this.characterFacingYaw = 0;
       this.activeCharacter?.animator?.playClip('Victory_Start', { loop: true, fadeSec: 0.2 });
-      this.callbacks.onCoverChange(false);
-      this.callbacks.onCoverProximityChange(false);
     } else if (mode === 'result') {
       this.isDragging = false;
       this.activeDragPointerId = -1;
-      this.exitPointerLock();
       this.clearAllInputs();
       this.clearProjectiles();
       this.clearAllEnemies();
-      this.inCover = false;
-      this.activeCover = null;
+      this.targetLockRing.visible = false;
       this.playerAnchor.position.set(0, 0, 5.5);
       this.playerAnchor.rotation.set(0, 0, 0);
       this.characterFacingYaw = 0;
@@ -374,14 +360,11 @@ export class ShooterScene {
     this.hits = initial?.hits ?? 0;
     this.hp = this.playerStats.maxHp;
     this.ammo = Math.max(0, Math.min(this.playerStats.maxAmmo, initial?.ammo ?? this.playerStats.maxAmmo));
-    this.inCover = false;
-    this.activeCover = null;
-    this.nearCoverState = false;
-    this.bufferedNextShot = false;
     this.shotFiredThisPhase = false;
     this.idleTimer = 0;
+    this.lockedTargetUid = -1;
     this.cameraYaw = 0;
-    this.cameraPitch = -0.04;
+    this.cameraPitch = -0.22;
     this.characterFacingYaw = 0;
     this.playerAnchor.position.set(stage.playerSpawn.x, 0, stage.playerSpawn.z);
     this.playerAnchor.rotation.set(0, 0, 0);
@@ -390,8 +373,6 @@ export class ShooterScene {
     this.clearAllEnemies();
 
     this.enterPhase('idle');
-    this.callbacks.onCoverChange(false);
-    this.callbacks.onCoverProximityChange(false);
     this.emitHudState();
 
     // Begin Wave 1 simultaneously with Miyo!
@@ -435,31 +416,10 @@ export class ShooterScene {
     this.stickMove.y = THREE.MathUtils.clamp(y, -1, 1);
   }
 
-  triggerFire(): void {
-    if (this.sceneMode !== 'playing' || this.paused) return;
-    if (this.phase === 'death' || this.phase === 'reload') return;
-
-    this.registerActivity();
-
-    if (this.phase === 'attack_delay') {
-      this.bufferedNextShot = true;
-      return;
-    }
-
-    if (this.phase === 'attack_start' || this.phase === 'attack_ing') {
-      return;
-    }
-
-    if (this.ammo <= 0) {
-      this.startReload();
-      return;
-    }
-
-    this.bufferedNextShot = false;
-    this.characterFacingYaw = this.cameraYaw;
-    this.enterPhase('attack_start');
-  }
-
+  /**
+   * Manual Reload Command (allowed anytime ammo < maxAmmo and not already reloading/dead).
+   * Reload is a hard CD state: Miyo finishes reloading before moving or shooting again.
+   */
   triggerReload(): void {
     if (this.sceneMode !== 'playing' || this.paused) return;
     if (this.phase === 'death' || this.phase === 'reload') return;
@@ -469,70 +429,11 @@ export class ShooterScene {
     this.startReload();
   }
 
-  toggleCover(): void {
-    if (this.sceneMode !== 'playing' || this.paused) return;
-    if (this.phase === 'death' || this.phase === 'reload') return;
-
-    if (this.inCover) {
-      this.registerActivity();
-      this.inCover = false;
-      this.activeCover = null;
-      this.bufferedNextShot = false;
-      this.callbacks.onCoverChange(false);
-      this.enterPhase('idle');
-      return;
-    }
-
-    const nearest = this.findNearestCover(this.playerAnchor.position, COVER_DETECT_DISTANCE);
-    if (!nearest) return;
-
-    this.registerActivity();
-    this.inCover = true;
-    this.activeCover = nearest;
-    this.bufferedNextShot = false;
-
-    const threat = this.findClosestAliveEnemy(this.playerAnchor.position);
-    const threatZ = threat ? threat.anchor.position.z : nearest.center.z - 10;
-    const hideSign = threatZ <= nearest.center.z ? 1 : -1;
-    const clampedX = THREE.MathUtils.clamp(
-      this.playerAnchor.position.x,
-      nearest.center.x - nearest.halfWidth + 0.25,
-      nearest.center.x + nearest.halfWidth - 0.25,
-    );
-    const safeZ = nearest.center.z + hideSign * (nearest.halfDepth + PLAYER_RADIUS + 0.22);
-    this.playerAnchor.position.set(clampedX, 0, safeZ);
-    this.characterFacingYaw = hideSign === 1 ? 0 : Math.PI;
-
-    this.callbacks.onCoverChange(true);
-    this.enterPhase('cover_enter');
-  }
-
-  exitPointerLock(): void {
-    if (document.pointerLockElement === this.renderer.domElement) {
-      document.exitPointerLock();
-    }
-  }
-
-  requestDesktopPointerLock(): void {
-    const isFinePointer = window.matchMedia?.('(pointer: fine)').matches ?? false;
-    if (!isFinePointer || this.sceneMode !== 'playing' || this.inputBlocked || this.paused) return;
-    const canvas = this.renderer.domElement;
-    if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
-      try {
-        canvas.requestPointerLock();
-      } catch {
-        // Ignore if browser blocks pointer lock outside direct gesture
-      }
-    }
-  }
-
   setInputBlocked(blocked: boolean): void {
     this.inputBlocked = blocked;
     if (blocked) {
-      this.hasHoverPos = false;
       this.isDragging = false;
       this.activeDragPointerId = -1;
-      this.exitPointerLock();
     }
   }
 
@@ -540,9 +441,9 @@ export class ShooterScene {
     if (this.sceneMode !== 'playing' || this.inputBlocked || this.paused) return;
     if (dx === 0 && dy === 0) return;
     this.registerActivity();
-    const sens = isTouch ? 0.0046 : 0.0026;
+    const sens = isTouch ? 0.0052 : 0.0036;
     this.cameraYaw -= dx * sens;
-    this.cameraPitch = THREE.MathUtils.clamp(this.cameraPitch - dy * sens, -0.5, 0.45);
+    this.cameraPitch = THREE.MathUtils.clamp(this.cameraPitch - dy * sens, -0.58, 0.15);
   }
 
   // =========================================================================
@@ -571,7 +472,6 @@ export class ShooterScene {
     const uid = this.nextEnemyUid++;
     const stats = { ...ENEMY_STATS_BY_ID[spec.enemyId] };
 
-    // Resolve dynamic far-end street spawn so reinforcements appear at the farther end and sprint in!
     let spawnX = spec.x;
     let spawnZ = spec.z;
     if (spec.spawnAt === 'far_end') {
@@ -588,7 +488,6 @@ export class ShooterScene {
     anchor.name = `enemy:${spec.enemyId}:${uid}`;
     anchor.position.set(spawnX, 0, spawnZ);
 
-    // Ensure sequential spawns don't overlap each other
     for (const existing of this.enemies) {
       if (existing.phase === 'death') continue;
       if (existing.anchor.position.distanceTo(anchor.position) < 1.1) {
@@ -639,19 +538,14 @@ export class ShooterScene {
       phaseTimer: 0,
       shotFiredThisPhase: false,
       bufferedNextShot: false,
-      inCover: false,
-      activeCover: null,
       burstRemaining: 0,
-      // Far-end reinforcements start running inward almost immediately so player spots them approaching!
-      decisionTimer: spec.spawnAt === 'far_end' ? 0.08 : 0.45 + Math.random() * 0.45,
+      decisionTimer: spec.spawnAt === 'far_end' ? 0.08 : 0.4 + Math.random() * 0.4,
       moveGoal: null,
-      pendingCover: null,
       strafeSign: uid % 2 === 0 ? 1 : -1,
       removed: false,
     };
 
     this.enemies.push(runtime);
-    this.syncEnemyHitbox(runtime);
     this.enterEnemyPhase(runtime, 'idle');
   }
 
@@ -670,22 +564,43 @@ export class ShooterScene {
     }
   }
 
-  private findClosestAliveEnemy(pos: THREE.Vector3): EnemyRuntime | null {
-    let best: EnemyRuntime | null = null;
-    let bestDist = Infinity;
+  /**
+   * Survivor-like Auto-Aim Priority:
+   * Strictly prioritizes the CLOSEST alive enemy within Miyo's maxRange
+   * (preferring an unobstructed enemy over one hidden behind a street obstacle).
+   */
+  private findAutoAimTarget(): EnemyRuntime | null {
+    const pPos = this.playerAnchor.position;
+    const muzzleOrigin = new THREE.Vector3(pPos.x, 1.16, pPos.z);
+
+    const inRange: { enemy: EnemyRuntime; dist: number; clearLos: boolean }[] = [];
+
     for (const e of this.enemies) {
       if (e.hp <= 0 || e.phase === 'death') continue;
-      const d = e.anchor.position.distanceTo(pos);
-      if (d < bestDist) {
-        bestDist = d;
-        best = e;
-      }
+      const dist = pPos.distanceTo(e.anchor.position);
+      if (dist > this.playerStats.maxRange) continue;
+
+      const targetCenter = new THREE.Vector3(e.anchor.position.x, 1.0, e.anchor.position.z);
+      const dir = targetCenter.clone().sub(muzzleOrigin).normalize();
+      const segDist = muzzleOrigin.distanceTo(targetCenter);
+      const blocked = this.intersectObstacleAlongRay(muzzleOrigin, dir, segDist) !== null;
+      inRange.push({ enemy: e, dist, clearLos: !blocked });
     }
-    return best;
+
+    if (inRange.length === 0) return null;
+
+    inRange.sort((a, b) => {
+      if (a.clearLos !== b.clearLos) return a.clearLos ? -1 : 1;
+      return a.dist - b.dist;
+    });
+    return inRange[0].enemy;
+  }
+
+  private yawFromTo(from: THREE.Vector3, to: THREE.Vector3): number {
+    return Math.atan2(-(to.x - from.x), -(to.z - from.z));
   }
 
   private startReload(): void {
-    this.bufferedNextShot = false;
     this.enterPhase('reload');
     this.callbacks.onReloadStart();
     this.emitAmmoState();
@@ -714,55 +629,59 @@ export class ShooterScene {
           : 0.5 / spd;
         break;
 
-      case 'cover_enter':
+      case 'attack_start':
         this.phaseTimer = anim
-          ? anim.playClip('Move_End_Kneel', { loop: false, fadeSec: 0.12, timeScale: 1.35 * spd })
-          : 0.6 / spd;
-        break;
-
-      case 'kneel_idle':
-        this.phaseTimer = 0;
-        anim?.playClip('Kneel_Idle', { loop: true, fadeSec: 0.16, timeScale: 1.0 });
-        break;
-
-      case 'attack_start': {
-        const clip = this.inCover ? 'Kneel_Attack_Start' : 'Normal_Attack_Start';
-        this.phaseTimer = anim
-          ? anim.playClip(clip, { loop: false, fadeSec: 0.08, timeScale: 1.25 * spd, forceRestart: true })
+          ? anim.playClip('Normal_Attack_Start', {
+              loop: false,
+              fadeSec: 0.08,
+              timeScale: 1.25 * spd,
+              forceRestart: true,
+            })
           : 0.32 / spd;
         break;
-      }
 
-      case 'attack_ing': {
-        const clip = this.inCover ? 'Kneel_Attack_Ing' : 'Normal_Attack_Ing';
-        anim?.playClip(clip, { loop: false, fadeSec: 0.06, timeScale: 1.1 * spd, forceRestart: true });
+      case 'attack_ing':
+        anim?.playClip('Normal_Attack_Ing', {
+          loop: false,
+          fadeSec: 0.06,
+          timeScale: 1.1 * spd,
+          forceRestart: true,
+        });
         this.phaseTimer = ATTACK_ING_DURATION / spd;
         break;
-      }
 
-      case 'attack_delay': {
-        const clip = this.inCover ? 'Kneel_Attack_Delay' : 'Normal_Attack_Delay';
+      case 'attack_delay':
         this.phaseTimer = anim
-          ? anim.playClip(clip, { loop: false, fadeSec: 0.08, timeScale: 1.15 * spd, forceRestart: true })
+          ? anim.playClip('Normal_Attack_Delay', {
+              loop: false,
+              fadeSec: 0.08,
+              timeScale: 1.15 * spd,
+              forceRestart: true,
+            })
           : 0.95 / spd;
         break;
-      }
 
-      case 'attack_end': {
-        const clip = this.inCover ? 'Kneel_Attack_End' : 'Normal_Attack_End';
+      case 'attack_end':
         this.phaseTimer = anim
-          ? anim.playClip(clip, { loop: false, fadeSec: 0.1, timeScale: 1.15 * spd, forceRestart: true })
+          ? anim.playClip('Normal_Attack_End', {
+              loop: false,
+              fadeSec: 0.1,
+              timeScale: 1.15 * spd,
+              forceRestart: true,
+            })
           : 0.55 / spd;
         break;
-      }
 
-      case 'reload': {
-        const clip = this.inCover ? 'Kneel_Reload' : 'Normal_Reload';
+      case 'reload':
         this.phaseTimer = anim
-          ? anim.playClip(clip, { loop: false, fadeSec: 0.14, timeScale: 1.0 * spd, forceRestart: true })
+          ? anim.playClip('Normal_Reload', {
+              loop: false,
+              fadeSec: 0.14,
+              timeScale: 1.0 * spd,
+              forceRestart: true,
+            })
           : 2.2 / spd;
         break;
-      }
 
       case 'standby':
         this.phaseTimer = anim ? anim.playRandomStandby() : 3.0;
@@ -806,55 +725,59 @@ export class ShooterScene {
           : 0.5;
         break;
 
-      case 'cover_enter':
+      case 'attack_start':
         e.phaseTimer = anim
-          ? anim.playClip('Move_End_Kneel', { loop: false, fadeSec: 0.12, timeScale: 1.45 * spd })
-          : 0.6;
-        break;
-
-      case 'kneel_idle':
-        e.phaseTimer = 0;
-        anim?.playClip('Kneel_Idle', { loop: true, fadeSec: 0.16, timeScale: 1.0 });
-        break;
-
-      case 'attack_start': {
-        const clip = e.inCover ? 'Kneel_Attack_Start' : 'Normal_Attack_Start';
-        e.phaseTimer = anim
-          ? anim.playClip(clip, { loop: false, fadeSec: 0.08, timeScale: 1.35 * spd, forceRestart: true })
+          ? anim.playClip('Normal_Attack_Start', {
+              loop: false,
+              fadeSec: 0.08,
+              timeScale: 1.35 * spd,
+              forceRestart: true,
+            })
           : 0.55;
         break;
-      }
 
-      case 'attack_ing': {
-        const clip = e.inCover ? 'Kneel_Attack_Ing' : 'Normal_Attack_Ing';
-        anim?.playClip(clip, { loop: false, fadeSec: 0.06, timeScale: 1.2 * spd, forceRestart: true });
+      case 'attack_ing':
+        anim?.playClip('Normal_Attack_Ing', {
+          loop: false,
+          fadeSec: 0.06,
+          timeScale: 1.2 * spd,
+          forceRestart: true,
+        });
         e.phaseTimer = ENEMY_ATTACK_ING_DURATION / spd;
         break;
-      }
 
-      case 'attack_delay': {
-        const clip = e.inCover ? 'Kneel_Attack_Delay' : 'Normal_Attack_Delay';
+      case 'attack_delay':
         e.phaseTimer = anim
-          ? anim.playClip(clip, { loop: false, fadeSec: 0.08, timeScale: 1.55 * spd, forceRestart: true })
+          ? anim.playClip('Normal_Attack_Delay', {
+              loop: false,
+              fadeSec: 0.08,
+              timeScale: 1.55 * spd,
+              forceRestart: true,
+            })
           : 0.85;
         break;
-      }
 
-      case 'attack_end': {
-        const clip = e.inCover ? 'Kneel_Attack_End' : 'Normal_Attack_End';
+      case 'attack_end':
         e.phaseTimer = anim
-          ? anim.playClip(clip, { loop: false, fadeSec: 0.1, timeScale: 1.25 * spd, forceRestart: true })
+          ? anim.playClip('Normal_Attack_End', {
+              loop: false,
+              fadeSec: 0.1,
+              timeScale: 1.25 * spd,
+              forceRestart: true,
+            })
           : 0.45;
         break;
-      }
 
-      case 'reload': {
-        const clip = e.inCover ? 'Kneel_Reload' : 'Normal_Reload';
+      case 'reload':
         e.phaseTimer = anim
-          ? anim.playClip(clip, { loop: false, fadeSec: 0.14, timeScale: 1.0 * spd, forceRestart: true })
+          ? anim.playClip('Normal_Reload', {
+              loop: false,
+              fadeSec: 0.14,
+              timeScale: 1.0 * spd,
+              forceRestart: true,
+            })
           : 2.0;
         break;
-      }
 
       case 'death':
         e.phaseTimer = anim
@@ -871,23 +794,12 @@ export class ShooterScene {
         e.phaseTimer = anim ? anim.playRandomStandby() : 2.5;
         break;
     }
-
-    this.syncEnemyHitbox(e);
-  }
-
-  private syncEnemyHitbox(e: EnemyRuntime): void {
-    const isLowCrouch =
-      e.inCover &&
-      (e.phase === 'kneel_idle' || e.phase === 'cover_enter' || e.phase === 'reload');
-    const height = isLowCrouch ? 0.96 : 1.6;
-    e.hitbox.scale.set(1, height / 1.6, 1);
-    e.hitbox.position.y = height / 2;
   }
 
   private registerActivity(): void {
     this.idleTimer = 0;
     if (this.phase === 'standby') {
-      this.enterPhase(this.inCover ? 'kneel_idle' : 'idle');
+      this.enterPhase('idle');
     }
   }
 
@@ -913,7 +825,7 @@ export class ShooterScene {
     const elapsed = this.clock.elapsedTime;
 
     if (this.sceneMode === 'playing') {
-      this.updateGameplay(dt);
+      this.updateGameplay(dt, elapsed);
     }
 
     if (this.activeCharacter?.animator) {
@@ -938,7 +850,7 @@ export class ShooterScene {
     }
   }
 
-  private updateGameplay(dt: number): void {
+  private updateGameplay(dt: number, elapsed: number): void {
     const move = this.getCombinedMoveVector();
     const isMovingInput = move.mag > 0.1;
 
@@ -948,7 +860,20 @@ export class ShooterScene {
 
     if (this.sceneMode !== 'playing') return;
 
-    // 2. Player Phase State Machine
+    // 2. Survivor Auto-Aim Target Lock (closest enemy within Miyo's maxRange)
+    const autoTarget = this.findAutoAimTarget();
+    this.lockedTargetUid = autoTarget ? autoTarget.uid : -1;
+
+    if (autoTarget && this.phase !== 'death') {
+      this.targetLockRing.visible = true;
+      this.targetLockRing.position.set(autoTarget.anchor.position.x, 0.04, autoTarget.anchor.position.z);
+      const pulse = 1 + Math.sin(elapsed * 7.5) * 0.08;
+      this.targetLockRing.scale.set(pulse, 1, pulse);
+    } else {
+      this.targetLockRing.visible = false;
+    }
+
+    // 3. Player Phase State Machine (Survivor Auto-Fire + Full Original Animation Sequence)
     if (this.phase === 'death') {
       this.phaseTimer -= dt;
       if (this.phaseTimer <= 0) {
@@ -958,41 +883,64 @@ export class ShooterScene {
     }
 
     if (this.phase === 'reload') {
+      // Reload CD: cannot shoot and cannot move until magazine is reloaded
       this.phaseTimer -= dt;
       if (this.phaseTimer <= 0) {
         this.ammo = this.playerStats.maxAmmo;
         this.callbacks.onReloadComplete(this.ammo, this.playerStats.maxAmmo);
-        this.enterPhase(this.inCover ? 'kneel_idle' : 'idle');
+        this.enterPhase('idle');
       }
       return;
     }
 
+    // Auto-reload immediately if magazine is empty and player isn't mid-shot/reloading
+    if (this.ammo <= 0 && this.phase !== 'attack_ing' && this.phase !== 'attack_delay') {
+      this.startReload();
+      return;
+    }
+
     if (this.phase === 'attack_start') {
-      this.characterFacingYaw = this.lerpAngle(this.characterFacingYaw, this.cameraYaw, Math.min(1, dt * 18));
-      this.playerAnchor.rotation.y = this.characterFacingYaw;
+      if (isMovingInput) {
+        this.registerActivity();
+        this.applyMovement(move.x, move.y, move.mag, dt);
+        this.enterPhase('move');
+        return;
+      }
+      if (autoTarget) {
+        const aimYaw = this.yawFromTo(this.playerAnchor.position, autoTarget.anchor.position);
+        this.characterFacingYaw = this.lerpAngle(this.characterFacingYaw, aimYaw, Math.min(1, dt * 18));
+        this.playerAnchor.rotation.y = this.characterFacingYaw;
+      }
       this.phaseTimer -= dt;
       if (this.phaseTimer <= 0) {
-        this.enterPhase('attack_ing');
+        if (autoTarget && this.ammo > 0) {
+          this.enterPhase('attack_ing');
+        } else {
+          this.enterPhase('attack_end');
+        }
       }
       return;
     }
 
     if (this.phase === 'attack_ing') {
-      this.characterFacingYaw = this.lerpAngle(this.characterFacingYaw, this.cameraYaw, Math.min(1, dt * 18));
-      this.playerAnchor.rotation.y = this.characterFacingYaw;
+      if (autoTarget) {
+        const aimYaw = this.yawFromTo(this.playerAnchor.position, autoTarget.anchor.position);
+        this.characterFacingYaw = this.lerpAngle(this.characterFacingYaw, aimYaw, Math.min(1, dt * 20));
+        this.playerAnchor.rotation.y = this.characterFacingYaw;
+      }
       this.phaseTimer -= dt;
 
       const totalDur = ATTACK_ING_DURATION / this.playerStats.speed;
       const fireAt = ATTACK_ING_SHOT_TIME / this.playerStats.speed;
       if (!this.shotFiredThisPhase && totalDur - this.phaseTimer >= fireAt) {
         this.shotFiredThisPhase = true;
-        this.fireActualBullet();
+        this.fireActualBullet(autoTarget);
       }
 
       if (this.phaseTimer <= 0) {
         if (!this.shotFiredThisPhase) {
           this.shotFiredThisPhase = true;
-          this.fireActualBullet();
+          this.fireActualBullet(autoTarget);
         }
         if (this.sceneMode === 'playing') {
           this.enterPhase('attack_delay');
@@ -1002,19 +950,30 @@ export class ShooterScene {
     }
 
     if (this.phase === 'attack_delay') {
-      this.characterFacingYaw = this.lerpAngle(this.characterFacingYaw, this.cameraYaw, Math.min(1, dt * 14));
-      this.playerAnchor.rotation.y = this.characterFacingYaw;
-      this.phaseTimer -= dt;
+      // Shell-ejection CD: responsive movement dodge cancels into Move_Ing
+      if (isMovingInput) {
+        this.registerActivity();
+        this.applyMovement(move.x, move.y, move.mag, dt);
+        this.enterPhase('move');
+        return;
+      }
 
+      if (autoTarget) {
+        const aimYaw = this.yawFromTo(this.playerAnchor.position, autoTarget.anchor.position);
+        this.characterFacingYaw = this.lerpAngle(this.characterFacingYaw, aimYaw, Math.min(1, dt * 14));
+        this.playerAnchor.rotation.y = this.characterFacingYaw;
+      }
+
+      this.phaseTimer -= dt;
       if (this.phaseTimer <= 0) {
-        if (this.bufferedNextShot) {
-          this.bufferedNextShot = false;
-          if (this.ammo > 0) {
-            this.enterPhase('attack_ing');
-          } else {
-            this.startReload();
-          }
+        if (this.ammo <= 0) {
+          // Magazine empty -> automatically triggers Normal_Reload!
+          this.startReload();
+        } else if (autoTarget) {
+          // Enemy still in range -> automatically chains back into Normal_Attack_Ing!
+          this.enterPhase('attack_ing');
         } else {
+          // No enemy in range -> exits shooting cleanly via Normal_Attack_End!
           this.enterPhase('attack_end');
         }
       }
@@ -1022,38 +981,42 @@ export class ShooterScene {
     }
 
     if (this.phase === 'attack_end') {
-      if (!this.inCover && isMovingInput) {
+      if (isMovingInput) {
+        this.registerActivity();
         this.applyMovement(move.x, move.y, move.mag, dt);
         this.enterPhase('move');
         return;
       }
+      if (autoTarget && this.ammo > 0) {
+        this.registerActivity();
+        this.characterFacingYaw = this.yawFromTo(this.playerAnchor.position, autoTarget.anchor.position);
+        this.playerAnchor.rotation.y = this.characterFacingYaw;
+        this.enterPhase('attack_start');
+        return;
+      }
       this.phaseTimer -= dt;
       if (this.phaseTimer <= 0) {
-        this.enterPhase(this.inCover ? 'kneel_idle' : 'idle');
+        this.enterPhase('idle');
       }
       return;
     }
 
-    if (this.phase === 'cover_enter') {
-      this.phaseTimer -= dt;
-      if (this.phaseTimer <= 0) {
-        this.enterPhase('kneel_idle');
-      }
-      return;
-    }
-
+    // Movement / Stop / Auto-Engage / Idle / Standby
     if (isMovingInput) {
       this.registerActivity();
-
-      if (this.inCover) {
-        this.inCover = false;
-        this.activeCover = null;
-        this.callbacks.onCoverChange(false);
-      }
-
       this.applyMovement(move.x, move.y, move.mag, dt);
       if (this.phase !== 'move') {
         this.enterPhase('move');
+      }
+    } else if (autoTarget) {
+      // Enemy is inside Miyo's maxRange and player is ready -> automatically trigger attack!
+      this.registerActivity();
+      if (this.ammo <= 0) {
+        this.startReload();
+      } else {
+        this.characterFacingYaw = this.yawFromTo(this.playerAnchor.position, autoTarget.anchor.position);
+        this.playerAnchor.rotation.y = this.characterFacingYaw;
+        this.enterPhase('attack_start');
       }
     } else if (this.phase === 'move') {
       this.enterPhase('move_end');
@@ -1075,13 +1038,6 @@ export class ShooterScene {
     }
 
     this.playerAnchor.rotation.y = this.characterFacingYaw;
-
-    const canUseCover =
-      this.inCover || this.findNearestCover(this.playerAnchor.position, COVER_DETECT_DISTANCE) !== null;
-    if (canUseCover !== this.nearCoverState) {
-      this.nearCoverState = canUseCover;
-      this.callbacks.onCoverProximityChange(canUseCover);
-    }
   }
 
   private applyMovement(inputX: number, inputY: number, mag: number, dt: number): void {
@@ -1097,86 +1053,65 @@ export class ShooterScene {
     this.characterFacingYaw = this.lerpAngle(this.characterFacingYaw, targetYaw, Math.min(1, dt * 13));
   }
 
-  private fireActualBullet(): void {
+  private fireActualBullet(preferredTarget: EnemyRuntime | null): void {
     if (this.ammo <= 0) return;
+
+    const target =
+      preferredTarget && preferredTarget.hp > 0 && preferredTarget.phase !== 'death'
+        ? preferredTarget
+        : this.findAutoAimTarget();
+
+    if (target) {
+      this.characterFacingYaw = this.yawFromTo(this.playerAnchor.position, target.anchor.position);
+      this.playerAnchor.rotation.y = this.characterFacingYaw;
+    }
 
     this.ammo = Math.max(0, this.ammo - 1);
     this.emitAmmoState();
     this.callbacks.onShotFired();
     this.triggerHaptic(ImpactStyle.Light);
 
-    this.cameraPitch = Math.min(0.42, this.cameraPitch + 0.012);
-
-    const muzzleHeight = this.inCover ? 0.96 : 1.16;
-    const muzzleOffset = new THREE.Vector3(0.24, muzzleHeight, -0.45).applyAxisAngle(
+    const muzzleOffset = new THREE.Vector3(0.24, 1.16, -0.45).applyAxisAngle(
       new THREE.Vector3(0, 1, 0),
       this.characterFacingYaw,
     );
     const startPoint = this.playerAnchor.position.clone().add(muzzleOffset);
 
-    this.raycaster.setFromCamera(this.screenCenter, this.camera);
-    this.raycaster.near = 0.2;
-    // Camera sits ~2.05-2.85m behind Miyo; allow camera ray extra reach then check exact muzzle-to-target maxRange below
-    this.raycaster.far = this.playerStats.maxRange + 5.0;
-
-    const rayOrigin = this.raycaster.ray.origin;
-    const rayDir = this.raycaster.ray.direction;
-    let endPoint = rayOrigin.clone().addScaledVector(rayDir, this.playerStats.maxRange);
-
-    const aliveHitboxes = this.enemies
-      .filter((e) => e.hp > 0 && e.phase !== 'death')
-      .map((e) => e.hitbox);
-
-    if (aliveHitboxes.length > 0) {
-      const hitsInRange = this.raycaster.intersectObjects(aliveHitboxes, false);
-
-      if (hitsInRange.length > 0) {
-        const hit = hitsInRange[0];
-        const distFromPlayer = startPoint.distanceTo(hit.point);
-
-        if (distFromPlayer > this.playerStats.maxRange) {
-          this.callbacks.onCombatFeedback({
-            target: 'enemy',
-            kind: 'out_of_range',
-            damage: 0,
-            distance: Math.round(distFromPlayer),
-            maxRange: this.playerStats.maxRange,
-          });
-        } else {
-          const coverHitDist = this.intersectCoverAlongRay(rayOrigin, rayDir, hit.distance);
-          if (coverHitDist !== null) {
-            endPoint = rayOrigin.clone().addScaledVector(rayDir, coverHitDist);
-            this.callbacks.onCombatFeedback({
-              target: 'enemy',
-              kind: 'cover_block',
-              damage: 0,
-            });
-          } else {
-            endPoint = hit.point.clone();
-            const uid = hit.object.userData.enemyUid as number | undefined;
-            const enemy = this.enemies.find((e) => e.uid === uid);
-            if (enemy) {
-              this.handleEnemyHit(enemy);
-            }
-          }
-        }
-      } else {
-        this.raycaster.far = 160;
-        const farHits = this.raycaster.intersectObjects(aliveHitboxes, false);
-        if (farHits.length > 0) {
-          const actualDist = Math.round(startPoint.distanceTo(farHits[0].point));
-          this.callbacks.onCombatFeedback({
-            target: 'enemy',
-            kind: 'out_of_range',
-            damage: 0,
-            distance: actualDist,
-            maxRange: this.playerStats.maxRange,
-          });
-        }
-      }
+    if (!target) {
+      const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(
+        new THREE.Vector3(0, 1, 0),
+        this.characterFacingYaw,
+      );
+      const endPoint = startPoint.clone().addScaledVector(forward, this.playerStats.maxRange);
+      this.spawnTracer(startPoint, endPoint, 0xffd27d);
+      return;
     }
 
-    this.spawnTracer(startPoint, endPoint, 0xffd27d);
+    const targetPoint = new THREE.Vector3(
+      target.anchor.position.x,
+      0.98,
+      target.anchor.position.z,
+    );
+    const toTarget = targetPoint.clone().sub(startPoint);
+    const dist = toTarget.length();
+    const dir = toTarget.normalize();
+
+    if (dist > this.playerStats.maxRange + 0.6) {
+      const endPoint = startPoint.clone().addScaledVector(dir, this.playerStats.maxRange);
+      this.spawnTracer(startPoint, endPoint, 0xffd27d);
+      return;
+    }
+
+    const obstacleHitDist = this.intersectObstacleAlongRay(startPoint, dir, dist);
+    if (obstacleHitDist !== null) {
+      const endPoint = startPoint.clone().addScaledVector(dir, obstacleHitDist);
+      this.spawnTracer(startPoint, endPoint, 0xffd27d);
+      this.callbacks.onCombatFeedback({ target: 'enemy', kind: 'cover_block', damage: 0 });
+      return;
+    }
+
+    this.spawnTracer(startPoint, targetPoint, 0xffd27d);
+    this.handleEnemyHit(target);
   }
 
   private handleEnemyHit(e: EnemyRuntime): void {
@@ -1199,10 +1134,8 @@ export class ShooterScene {
     this.callbacks.onCombatFeedback({ target: 'enemy', kind, damage: res.damage });
 
     if (e.hp <= 0) {
-      this.score += 100; // Defeat bonus
+      this.score += 100;
       this.callbacks.onScoreChange(this.score, this.hits);
-      e.inCover = false;
-      e.activeCover = null;
       e.bufferedNextShot = false;
       e.burstRemaining = 0;
       this.enterEnemyPhase(e, 'death');
@@ -1210,10 +1143,9 @@ export class ShooterScene {
   }
 
   // =========================================================================
-  // Multi-Enemy AI & Wave Progression Director
+  // Multi-Enemy AI & Wave Progression Director (No Cover/Crouching)
   // =========================================================================
   private updateWaveAndEnemies(dt: number): void {
-    // 1. Spawn any delayed sequential reinforcements for the current wave
     for (let i = this.pendingSpawns.length - 1; i >= 0; i -= 1) {
       const pending = this.pendingSpawns[i];
       pending.remainingSec -= dt;
@@ -1223,7 +1155,6 @@ export class ShooterScene {
       }
     }
 
-    // 2. Update every active enemy on the street
     for (let i = this.enemies.length - 1; i >= 0; i -= 1) {
       const e = this.enemies[i];
       this.updateSingleEnemyAI(e, dt);
@@ -1232,7 +1163,6 @@ export class ShooterScene {
       }
     }
 
-    // 3. Wave completion check (only after all enemies in wave died & finished death animation)
     if (
       this.sceneMode === 'playing' &&
       this.phase !== 'death' &&
@@ -1274,7 +1204,7 @@ export class ShooterScene {
       e.phaseTimer -= dt;
       if (e.phaseTimer <= 0) {
         e.ammo = e.stats.maxAmmo;
-        this.enterEnemyPhase(e, e.inCover ? 'kneel_idle' : 'idle');
+        this.enterEnemyPhase(e, 'idle');
       }
       return;
     }
@@ -1346,19 +1276,8 @@ export class ShooterScene {
     if (e.phase === 'attack_end') {
       e.phaseTimer -= dt;
       if (e.phaseTimer <= 0) {
-        e.decisionTimer = 0.7 + Math.random() * 0.75;
-        this.enterEnemyPhase(e, e.inCover ? 'kneel_idle' : 'idle');
-      }
-      return;
-    }
-
-    if (e.phase === 'cover_enter') {
-      e.facingYaw = this.lerpAngle(e.facingYaw, yawToPlayer, Math.min(1, dt * 10));
-      e.anchor.rotation.y = e.facingYaw;
-      e.phaseTimer -= dt;
-      if (e.phaseTimer <= 0) {
-        e.decisionTimer = 0.55 + Math.random() * 0.65;
-        this.enterEnemyPhase(e, 'kneel_idle');
+        e.decisionTimer = 0.65 + Math.random() * 0.65;
+        this.enterEnemyPhase(e, 'idle');
       }
       return;
     }
@@ -1368,7 +1287,7 @@ export class ShooterScene {
       e.anchor.rotation.y = e.facingYaw;
       e.phaseTimer -= dt;
       if (e.phaseTimer <= 0) {
-        e.decisionTimer = 0.25 + Math.random() * 0.35;
+        e.decisionTimer = 0.22 + Math.random() * 0.32;
         this.enterEnemyPhase(e, 'idle');
       }
       return;
@@ -1379,20 +1298,9 @@ export class ShooterScene {
       toGoal.y = 0;
       const distGoal = toGoal.length();
 
-      if (distGoal <= 0.5) {
-        const arrivedCover = e.pendingCover;
+      if (distGoal <= 0.55) {
         e.moveGoal = null;
-        e.pendingCover = null;
-
-        if (arrivedCover) {
-          e.inCover = true;
-          e.activeCover = arrivedCover;
-          e.facingYaw = yawToPlayer;
-          e.anchor.rotation.y = e.facingYaw;
-          this.enterEnemyPhase(e, 'cover_enter');
-        } else {
-          this.enterEnemyPhase(e, 'move_end');
-        }
+        this.enterEnemyPhase(e, 'move_end');
         return;
       }
 
@@ -1409,21 +1317,21 @@ export class ShooterScene {
 
       const movedDist = Math.hypot(e.anchor.position.x - prevX, e.anchor.position.z - prevZ);
       if (movedDist < 0.004) {
-        // Sidestep around street cover obstacles instead of getting stuck
-        if (distToPlayer > e.stats.maxRange - 1.2) {
-          e.strafeSign *= -1;
-          const sidestepX = THREE.MathUtils.clamp(
-            e.anchor.position.x + e.strafeSign * 2.8,
-            this.streetMap.bounds.minX + 1.2,
-            this.streetMap.bounds.maxX - 1.2,
-          );
-          e.moveGoal = new THREE.Vector3(sidestepX, 0, e.anchor.position.z + Math.sign(toPlayer.z) * 1.6);
-          e.pendingCover = null;
-          return;
-        }
-        e.moveGoal = null;
-        e.pendingCover = null;
-        this.enterEnemyPhase(e, 'move_end');
+        e.strafeSign *= -1;
+        const sidestepX = THREE.MathUtils.clamp(
+          e.anchor.position.x + e.strafeSign * 2.8,
+          this.streetMap.bounds.minX + 1.2,
+          this.streetMap.bounds.maxX - 1.2,
+        );
+        e.moveGoal = new THREE.Vector3(
+          sidestepX,
+          0,
+          THREE.MathUtils.clamp(
+            e.anchor.position.z + Math.sign(toPlayer.z || 1) * 1.6,
+            this.streetMap.bounds.minZ + 1.5,
+            this.streetMap.bounds.maxZ - 1.5,
+          ),
+        );
         return;
       }
 
@@ -1433,7 +1341,7 @@ export class ShooterScene {
       return;
     }
 
-    // Idle / Kneel_Idle AI Tactical Decision Making
+    // Idle AI Decision Making (Pursuit, Lateral Strafe & Standing Burst Fire)
     e.facingYaw = this.lerpAngle(e.facingYaw, yawToPlayer, Math.min(1, dt * 8));
     e.anchor.rotation.y = e.facingYaw;
     e.decisionTimer -= dt;
@@ -1444,109 +1352,55 @@ export class ShooterScene {
       return;
     }
 
+    // Advance toward Miyo until within enemy maxRange (20 units)
     if (distToPlayer > e.stats.maxRange - 1.2) {
-      this.commandEnemyAdvance(e, toPlayer, distToPlayer);
+      const approachDist = Math.min(distToPlayer - 11.0, 8.5);
+      const dir = toPlayer.clone().normalize();
+      const lateral = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(
+        e.strafeSign * (1.2 + Math.random() * 1.4),
+      );
+      e.strafeSign *= -1;
+      const goal = e.anchor.position
+        .clone()
+        .addScaledVector(dir, Math.max(3.5, approachDist))
+        .add(lateral);
+      goal.x = THREE.MathUtils.clamp(goal.x, -5.8, 5.8);
+      goal.z = THREE.MathUtils.clamp(
+        goal.z,
+        this.streetMap.bounds.minZ + 2,
+        this.streetMap.bounds.maxZ - 2,
+      );
+      e.moveGoal = goal;
+      this.enterEnemyPhase(e, 'move');
       return;
     }
 
-    const shouldReposition = !e.inCover && Math.random() < 0.32;
-    if (shouldReposition) {
-      const tacticalCover = this.findTacticalCoverForEnemy(e);
-      if (tacticalCover) {
-        const hideSign = this.playerAnchor.position.z >= tacticalCover.center.z ? -1 : 1;
-        e.moveGoal = new THREE.Vector3(
-          tacticalCover.center.x,
-          0,
-          tacticalCover.center.z + hideSign * (tacticalCover.halfDepth + ENEMY_RADIUS + 0.28),
-        );
-        e.pendingCover = tacticalCover;
-        this.enterEnemyPhase(e, 'move');
-        return;
-      }
-
+    // Occasionally strafe laterally so combat stays dynamic
+    if (Math.random() < 0.28) {
       e.strafeSign *= -1;
       const strafeOffset = new THREE.Vector3(-toPlayer.z, 0, toPlayer.x)
         .normalize()
         .multiplyScalar(e.strafeSign * (2.4 + Math.random() * 2.0));
       const candidate = e.anchor.position.clone().add(strafeOffset);
-      candidate.x = THREE.MathUtils.clamp(candidate.x, this.streetMap.bounds.minX + 1, this.streetMap.bounds.maxX - 1);
-      candidate.z = THREE.MathUtils.clamp(candidate.z, this.streetMap.bounds.minZ + 1, this.streetMap.bounds.maxZ - 1);
+      candidate.x = THREE.MathUtils.clamp(
+        candidate.x,
+        this.streetMap.bounds.minX + 1,
+        this.streetMap.bounds.maxX - 1,
+      );
+      candidate.z = THREE.MathUtils.clamp(
+        candidate.z,
+        this.streetMap.bounds.minZ + 1,
+        this.streetMap.bounds.maxZ - 1,
+      );
       e.moveGoal = candidate;
-      e.pendingCover = null;
       this.enterEnemyPhase(e, 'move');
       return;
     }
 
-    if (e.inCover && distToPlayer < 4.5) {
-      e.inCover = false;
-      e.activeCover = null;
-      const retreatDir = toPlayer.clone().normalize().multiplyScalar(-5.5);
-      const retreatPt = e.anchor.position.clone().add(retreatDir);
-      retreatPt.x = THREE.MathUtils.clamp(retreatPt.x, -5.5, 5.5);
-      retreatPt.z = THREE.MathUtils.clamp(retreatPt.z, this.streetMap.bounds.minZ + 2, this.streetMap.bounds.maxZ - 2);
-      e.moveGoal = retreatPt;
-      e.pendingCover = null;
-      this.enterEnemyPhase(e, 'move');
-      return;
-    }
-
+    // Fire a 2-3 round standing burst!
     e.burstRemaining = Math.min(e.ammo, 2 + Math.floor(Math.random() * 2));
     e.bufferedNextShot = false;
     this.enterEnemyPhase(e, 'attack_start');
-  }
-
-  private commandEnemyAdvance(e: EnemyRuntime, toPlayer: THREE.Vector3, distToPlayer: number): void {
-    e.inCover = false;
-    e.activeCover = null;
-
-    const tacticalCover = this.findTacticalCoverForEnemy(e);
-    if (tacticalCover && Math.random() < 0.6) {
-      const hideSign = this.playerAnchor.position.z >= tacticalCover.center.z ? -1 : 1;
-      e.moveGoal = new THREE.Vector3(
-        tacticalCover.center.x,
-        0,
-        tacticalCover.center.z + hideSign * (tacticalCover.halfDepth + ENEMY_RADIUS + 0.28),
-      );
-      e.pendingCover = tacticalCover;
-      this.enterEnemyPhase(e, 'move');
-      return;
-    }
-
-    const approachDist = Math.min(distToPlayer - 12.0, 8.0);
-    const dir = toPlayer.clone().normalize();
-    const lateral = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(e.strafeSign * (1.2 + Math.random() * 1.4));
-    e.strafeSign *= -1;
-    const goal = e.anchor.position.clone().addScaledVector(dir, Math.max(3.5, approachDist)).add(lateral);
-    goal.x = THREE.MathUtils.clamp(goal.x, -5.8, 5.8);
-    goal.z = THREE.MathUtils.clamp(goal.z, this.streetMap.bounds.minZ + 2, this.streetMap.bounds.maxZ - 2);
-    e.moveGoal = goal;
-    e.pendingCover = null;
-    this.enterEnemyPhase(e, 'move');
-  }
-
-  private findTacticalCoverForEnemy(e: EnemyRuntime): CoverSpot | null {
-    const ePos = e.anchor.position;
-    const pPos = this.playerAnchor.position;
-    let best: CoverSpot | null = null;
-    let bestScore = Infinity;
-
-    for (const cover of this.streetMap.covers) {
-      if (cover === this.activeCover) continue;
-      const occupied = this.enemies.some(
-        (other) => other !== e && other.hp > 0 && (other.activeCover === cover || other.pendingCover === cover),
-      );
-      if (occupied) continue;
-
-      const distCoverToPlayer = cover.center.distanceTo(pPos);
-      if (distCoverToPlayer > e.stats.maxRange - 2.0 || distCoverToPlayer < 6.0) continue;
-      const distEnemyToCover = cover.center.distanceTo(ePos);
-      if (distEnemyToCover < 1.5 || distEnemyToCover > 16) continue;
-      if (distEnemyToCover < bestScore) {
-        bestScore = distEnemyToCover;
-        best = cover;
-      }
-    }
-    return best;
   }
 
   private fireEnemyBullet(e: EnemyRuntime): void {
@@ -1555,8 +1409,7 @@ export class ShooterScene {
     e.ammo = Math.max(0, e.ammo - 1);
     this.callbacks.onEnemyShotFired();
 
-    const muzzleY = e.inCover ? 1.02 : 1.18;
-    const muzzleOffset = new THREE.Vector3(0.22, muzzleY, -0.45).applyAxisAngle(
+    const muzzleOffset = new THREE.Vector3(0.22, 1.18, -0.45).applyAxisAngle(
       new THREE.Vector3(0, 1, 0),
       e.facingYaw,
     );
@@ -1564,19 +1417,19 @@ export class ShooterScene {
 
     const aimTarget = new THREE.Vector3(
       this.playerAnchor.position.x,
-      this.inCover ? 0.72 : 1.02,
+      1.0,
       this.playerAnchor.position.z,
     );
     const dir = aimTarget.sub(origin).normalize();
 
-    const spreadYaw = (Math.random() - 0.5) * 0.09;
+    const spreadYaw = (Math.random() - 0.5) * 0.095;
     const spreadPitch = (Math.random() - 0.5) * 0.04;
     dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), spreadYaw);
     dir.y = THREE.MathUtils.clamp(dir.y + spreadPitch, -0.45, 0.45);
     dir.normalize();
 
     const boltColor = e.archetypeId === 'shiroko' ? 0x5ce8ff : 0xff7fa3;
-    const boltGeo = new THREE.SphereGeometry(0.11, 8, 8);
+    const boltGeo = new THREE.SphereGeometry(0.12, 8, 8);
     const boltMat = new THREE.MeshBasicMaterial({ color: boltColor });
     const mesh = new THREE.Mesh(boltGeo, boltMat);
     mesh.position.copy(origin);
@@ -1584,15 +1437,14 @@ export class ShooterScene {
 
     this.spawnTracer(origin, origin.clone().addScaledVector(dir, 2.4), boltColor);
 
-    const boltSpeed = 22.0;
+    const boltSpeed = 19.0;
     this.enemyBolts.push({
       mesh,
       attackerStats: e.stats,
-      attackerCover: e.activeCover,
       velocity: dir.multiplyScalar(boltSpeed),
       traveled: 0,
       maxRange: e.stats.maxRange,
-      ttl: 1.5,
+      ttl: 1.8,
     });
   }
 
@@ -1609,28 +1461,19 @@ export class ShooterScene {
         continue;
       }
 
-      if (this.boltHitsCover(bolt.mesh.position, bolt.attackerCover)) {
+      if (this.boltHitsObstacle(bolt.mesh.position)) {
         this.removeEnemyBolt(i);
         continue;
       }
 
       const playerCenter = new THREE.Vector3(
         this.playerAnchor.position.x,
-        this.inCover ? 0.55 : 0.96,
+        0.96,
         this.playerAnchor.position.z,
       );
-      if (bolt.mesh.position.distanceTo(playerCenter) < 0.6) {
+      if (bolt.mesh.position.distanceTo(playerCenter) < 0.58) {
         this.removeEnemyBolt(i);
-
-        const shieldedByCover =
-          this.inCover &&
-          this.activeCover !== null &&
-          (this.phase === 'kneel_idle' || this.phase === 'cover_enter' || this.phase === 'reload');
-        if (shieldedByCover) {
-          this.callbacks.onCombatFeedback({ target: 'player', kind: 'cover_block', damage: 0 });
-        } else {
-          this.applyEnemyHitToPlayer(bolt.attackerStats);
-        }
+        this.applyEnemyHitToPlayer(bolt.attackerStats);
       }
     }
   }
@@ -1653,15 +1496,11 @@ export class ShooterScene {
     this.callbacks.onCombatFeedback({ target: 'player', kind, damage: res.damage });
 
     if (this.hp <= 0) {
-      this.inCover = false;
-      this.activeCover = null;
-      this.bufferedNextShot = false;
-      this.callbacks.onCoverChange(false);
       this.enterPhase('death');
     }
   }
 
-  private intersectCoverAlongRay(
+  private intersectObstacleAlongRay(
     origin: THREE.Vector3,
     dir: THREE.Vector3,
     maxDist: number,
@@ -1669,19 +1508,17 @@ export class ShooterScene {
     let closest: number | null = null;
     const hitPt = new THREE.Vector3();
 
-    for (const cover of this.streetMap.covers) {
-      if (cover === this.activeCover) continue;
-
+    for (const obstacle of this.streetMap.covers) {
       const box = new THREE.Box3(
         new THREE.Vector3(
-          cover.center.x - cover.halfWidth,
+          obstacle.center.x - obstacle.halfWidth,
           0,
-          cover.center.z - cover.halfDepth,
+          obstacle.center.z - obstacle.halfDepth,
         ),
         new THREE.Vector3(
-          cover.center.x + cover.halfWidth,
-          cover.height,
-          cover.center.z + cover.halfDepth,
+          obstacle.center.x + obstacle.halfWidth,
+          obstacle.height,
+          obstacle.center.z + obstacle.halfDepth,
         ),
       );
       const ray = new THREE.Ray(origin, dir);
@@ -1695,13 +1532,12 @@ export class ShooterScene {
     return closest;
   }
 
-  private boltHitsCover(pos: THREE.Vector3, ignoreCover: CoverSpot | null): boolean {
-    for (const cover of this.streetMap.covers) {
-      if (cover === ignoreCover) continue;
+  private boltHitsObstacle(pos: THREE.Vector3): boolean {
+    for (const obstacle of this.streetMap.covers) {
       if (
-        pos.y <= cover.height + 0.08 &&
-        Math.abs(pos.x - cover.center.x) <= cover.halfWidth + 0.1 &&
-        Math.abs(pos.z - cover.center.z) <= cover.halfDepth + 0.1
+        pos.y <= obstacle.height + 0.08 &&
+        Math.abs(pos.x - obstacle.center.x) <= obstacle.halfWidth + 0.1 &&
+        Math.abs(pos.z - obstacle.center.z) <= obstacle.halfDepth + 0.1
       ) {
         return true;
       }
@@ -1737,7 +1573,7 @@ export class ShooterScene {
     const material = new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95 });
     const line = new THREE.Line(geometry, material);
     this.scene.add(line);
-    this.tracers.push({ line, ttl: 0.08 });
+    this.tracers.push({ line, ttl: 0.09 });
   }
 
   private updateTracers(dt: number): void {
@@ -1762,7 +1598,6 @@ export class ShooterScene {
   private clearAllInputs(): void {
     this.keyMove = { up: false, down: false, left: false, right: false };
     this.stickMove = { x: 0, y: 0 };
-    this.bufferedNextShot = false;
   }
 
   private emitAmmoState(): void {
@@ -1778,22 +1613,6 @@ export class ShooterScene {
     this.emitAmmoState();
     this.callbacks.onHpChange(this.hp, this.playerStats.maxHp);
     this.callbacks.onScoreChange(this.score, this.hits);
-  }
-
-  private findNearestCover(pos: THREE.Vector3, maxDistance: number): CoverSpot | null {
-    let best: CoverSpot | null = null;
-    let bestDist = maxDistance;
-
-    for (const cover of this.streetMap.covers) {
-      const dx = Math.max(0, Math.abs(pos.x - cover.center.x) - cover.halfWidth);
-      const dz = Math.max(0, Math.abs(pos.z - cover.center.z) - cover.halfDepth);
-      const dist = Math.hypot(dx, dz);
-      if (dist <= bestDist) {
-        bestDist = dist;
-        best = cover;
-      }
-    }
-    return best;
   }
 
   private moveActorWithCollision(pos: THREE.Vector3, targetX: number, targetZ: number, radius: number): void {
@@ -1860,10 +1679,10 @@ export class ShooterScene {
   private updateGameplayCamera(dt: number, elapsed: number): void {
     if (this.phase === 'standby') {
       const orbitAngle = this.characterFacingYaw + Math.PI + Math.sin(elapsed * 0.45) * 0.28;
-      const dist = 2.35;
+      const dist = 2.4;
       const desiredPos = new THREE.Vector3(
         this.playerAnchor.position.x + Math.sin(orbitAngle) * dist,
-        1.12,
+        1.14,
         this.playerAnchor.position.z + Math.cos(orbitAngle) * dist,
       );
       const desiredLook = new THREE.Vector3(
@@ -1883,43 +1702,32 @@ export class ShooterScene {
       return;
     }
 
-    const isAttacking =
-      this.phase === 'attack_start' ||
-      this.phase === 'attack_ing' ||
-      this.phase === 'attack_delay';
+    // Survivor-like spacious third-person orbit camera around Miyo
+    const orbitDist = 4.2;
+    const pitchElev = THREE.MathUtils.clamp(-this.cameraPitch, 0.08, 0.62);
+    const horizDist = Math.cos(pitchElev) * orbitDist;
+    const heightOffset = 1.45 + Math.sin(pitchElev) * orbitDist;
 
-    let targetOffset: THREE.Vector3;
-    let targetFov: number;
+    const desiredCamPos = new THREE.Vector3(
+      this.playerAnchor.position.x + Math.sin(this.cameraYaw) * horizDist,
+      heightOffset,
+      this.playerAnchor.position.z + Math.cos(this.cameraYaw) * horizDist,
+    );
 
-    if (isAttacking) {
-      targetFov = 47;
-      targetOffset = this.inCover
-        ? new THREE.Vector3(0.62, 1.26, 1.95)
-        : new THREE.Vector3(0.68, 1.46, 2.05);
-    } else if (this.inCover) {
-      targetFov = 54;
-      targetOffset = new THREE.Vector3(0.45, 1.32, 2.65);
-    } else {
-      targetFov = 55;
-      targetOffset = new THREE.Vector3(0.58, 1.56, 2.85);
-    }
+    const lookAheadDir = new THREE.Vector3(-Math.sin(this.cameraYaw), 0, -Math.cos(this.cameraYaw));
+    const desiredLook = new THREE.Vector3(
+      this.playerAnchor.position.x + lookAheadDir.x * 1.4,
+      1.05,
+      this.playerAnchor.position.z + lookAheadDir.z * 1.4,
+    );
 
-    this.smoothOffset.lerp(targetOffset, Math.min(1, dt * 12));
-    const rotatedOffset = this.smoothOffset.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), this.cameraYaw);
-    const camPos = this.playerAnchor.position.clone().add(rotatedOffset);
+    this.smoothCamPos.lerp(desiredCamPos, Math.min(1, dt * 14));
+    this.smoothLookAt.lerp(desiredLook, Math.min(1, dt * 14));
+    this.camera.position.copy(this.smoothCamPos);
+    this.camera.lookAt(this.smoothLookAt);
 
-    const lookDistance = 26;
-    const lookDir = new THREE.Vector3(0, 0, -1)
-      .applyAxisAngle(new THREE.Vector3(1, 0, 0), this.cameraPitch)
-      .applyAxisAngle(new THREE.Vector3(0, 1, 0), this.cameraYaw);
-    const lookTarget = camPos.clone().addScaledVector(lookDir, lookDistance);
-
-    this.smoothCamPos.copy(camPos);
-    this.smoothLookAt.copy(lookTarget);
-    this.camera.position.copy(camPos);
-    this.camera.lookAt(lookTarget);
-
-    this.currentFov = THREE.MathUtils.lerp(this.currentFov, targetFov, Math.min(1, dt * 10));
+    const targetFov = this.lockedTargetUid !== -1 ? 54 : 56;
+    this.currentFov = THREE.MathUtils.lerp(this.currentFov, targetFov, Math.min(1, dt * 8));
     this.camera.fov = this.currentFov;
     this.camera.updateProjectionMatrix();
   }
@@ -1954,17 +1762,10 @@ export class ShooterScene {
       if (this.sceneMode === 'playing') e.preventDefault();
     });
 
+    // Dragging on viewport (mouse or touch) rotates camera ONLY — zero manual firing
     canvas.addEventListener('pointerdown', (e) => {
       if (this.sceneMode !== 'playing' || this.inputBlocked || this.paused) return;
       this.registerActivity();
-
-      if (e.pointerType === 'mouse' && e.button === 0) {
-        if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
-          canvas.requestPointerLock();
-        }
-        this.triggerFire();
-        return;
-      }
 
       if (this.activeDragPointerId === -1) {
         this.isDragging = true;
@@ -1979,44 +1780,15 @@ export class ShooterScene {
       }
     });
 
-    document.addEventListener('mousemove', (e) => {
-      if (this.sceneMode !== 'playing' || this.inputBlocked || this.paused) return;
-      if (document.pointerLockElement === canvas) {
-        this.applyLookDelta(e.movementX, e.movementY, false);
-      }
-    });
-
     canvas.addEventListener('pointermove', (e) => {
       if (this.sceneMode !== 'playing' || this.inputBlocked || this.paused) return;
-      if (document.pointerLockElement === canvas) return;
-
-      if (e.pointerType === 'mouse') {
-        if (!this.hasHoverPos) {
-          this.hasHoverPos = true;
-          this.lastHoverX = e.clientX;
-          this.lastHoverY = e.clientY;
-          return;
-        }
-        const dx = e.clientX - this.lastHoverX;
-        const dy = e.clientY - this.lastHoverY;
-        this.lastHoverX = e.clientX;
-        this.lastHoverY = e.clientY;
-        this.applyLookDelta(dx, dy, false);
-        return;
-      }
 
       if (this.isDragging && e.pointerId === this.activeDragPointerId) {
         const dx = e.clientX - this.lastPointerX;
         const dy = e.clientY - this.lastPointerY;
         this.lastPointerX = e.clientX;
         this.lastPointerY = e.clientY;
-        this.applyLookDelta(dx, dy, true);
-      }
-    });
-
-    canvas.addEventListener('pointerleave', (e) => {
-      if (e.pointerType === 'mouse') {
-        this.hasHoverPos = false;
+        this.applyLookDelta(dx, dy, e.pointerType !== 'mouse');
       }
     });
 

@@ -1,7 +1,7 @@
 {
   "game": {
     "title": "Mimimimimimimi! II",
-    "subtitle": "3D Tactical Character Shooter"
+    "subtitle": "3D Survivor-Like Action Shooter"
   },
   "rotate": {
     "title": "Please Rotate Your Device",
@@ -23,7 +23,7 @@
     "landscape": "LANDSCAPE",
     "targetsHit": "Hits: {{count}}",
     "coverPrompt": "Press C / Tap Cover to hide behind cover",
-    "controlsHint": "WASD Move · Mouse Aim · Left-Click / Space Fire · C Cover · R Reload"
+    "controlsHint": "WASD Move · Drag Camera · Auto-Fire in Range · R Reload · Esc Pause"
   },
   "buttons": {
     "fire": "FIRE",
@@ -156,6 +156,7 @@
     }
   },
   "changelog": {
+    "v2_0_0": "Converted game to 3D Survivor-like mode: removed cover/crouch mechanics and cover button, kept only a few open street obstacles, added automatic closest-enemy targeting and auto-firing with full original animations, auto/manual reload, and camera-only right orb.",
     "v1_2_1": "Fixed Trinity Mob hitbox offset caused by off-axis baked props in NP0024_Body by centering models on Bip001, fixed cover-flanking hit detection, and moved Stage 1 Wave 2 reinforcements to run in from the farther street end.",
     "v1_2_0": "Added Trinity Mob (Trinity Mob.glb) with 3-wave Stage 1 ambush, newest-to-oldest Stage Select ready for branching/secret stages, fresh-start New Game progression, auto-save on stage clear, and Upgrade confirmation dialog.",
     "v1_1_1": "Fixed result overlay alignment so stats card sits strictly on the right with Miyo's 3D model clearly framed on the left; removed enemy HUD, moved Miyo's name & HP bar to top-left and Score to top-right.",
