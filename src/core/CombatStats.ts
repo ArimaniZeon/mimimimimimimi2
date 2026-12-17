@@ -134,7 +134,7 @@ export const ENEMY_TIER_PROFILES: Record<EnemyStrengthTier, EnemyTierProfile> = 
     scoreReward: 20,
     visualScale: 1.04,
     ringColorHex: 0x7be0ff,
-    stats: { ...TRINITY_MOB_ENEMY_STATS, maxHp: 25, attack: 20, evasion: 12, defense: 8 },
+    stats: { ...TRINITY_MOB_ENEMY_STATS, maxHp: 15, attack: 18, evasion: 12, defense: 6 },
   },
   Weak3: {
     tier: 'Weak3',
@@ -144,7 +144,7 @@ export const ENEMY_TIER_PROFILES: Record<EnemyStrengthTier, EnemyTierProfile> = 
     scoreReward: 30,
     visualScale: 1.08,
     ringColorHex: 0x67ffb8,
-    stats: { ...TRINITY_MOB_ENEMY_STATS, maxHp: 45, attack: 24, evasion: 15, defense: 12, maxRange: 22 },
+    stats: { ...TRINITY_MOB_ENEMY_STATS, maxHp: 20, attack: 20, evasion: 14, defense: 8, maxRange: 21 },
   },
   Elite1: {
     tier: 'Elite1',
@@ -155,15 +155,15 @@ export const ENEMY_TIER_PROFILES: Record<EnemyStrengthTier, EnemyTierProfile> = 
     visualScale: 1.15,
     ringColorHex: 0xffc845,
     stats: {
-      maxHp: 90,
-      attack: 26,
-      critRate: 12,
+      maxHp: 40,
+      attack: 22,
+      critRate: 10,
       critDamage: 150,
       speed: 1.05,
-      evasion: 20,
-      defense: 15,
+      evasion: 16,
+      defense: 12,
       maxAmmo: 30,
-      maxRange: 22,
+      maxRange: 21,
     },
   },
   Elite2: {
@@ -175,15 +175,15 @@ export const ENEMY_TIER_PROFILES: Record<EnemyStrengthTier, EnemyTierProfile> = 
     visualScale: 1.2,
     ringColorHex: 0xff8c42,
     stats: {
-      maxHp: 150,
-      attack: 30,
-      critRate: 15,
-      critDamage: 175,
-      speed: 1.1,
-      evasion: 24,
-      defense: 20,
+      maxHp: 60,
+      attack: 24,
+      critRate: 12,
+      critDamage: 160,
+      speed: 1.08,
+      evasion: 20,
+      defense: 15,
       maxAmmo: 30,
-      maxRange: 24,
+      maxRange: 22,
     },
   },
   Elite3: {
@@ -195,15 +195,15 @@ export const ENEMY_TIER_PROFILES: Record<EnemyStrengthTier, EnemyTierProfile> = 
     visualScale: 1.25,
     ringColorHex: 0xc86bff,
     stats: {
-      maxHp: 220,
-      attack: 34,
-      critRate: 18,
-      critDamage: 200,
-      speed: 1.15,
-      evasion: 28,
-      defense: 24,
+      maxHp: 80,
+      attack: 26,
+      critRate: 15,
+      critDamage: 175,
+      speed: 1.1,
+      evasion: 22,
+      defense: 18,
       maxAmmo: 30,
-      maxRange: 25,
+      maxRange: 23,
     },
   },
   Boss1: {
@@ -214,7 +214,7 @@ export const ENEMY_TIER_PROFILES: Record<EnemyStrengthTier, EnemyTierProfile> = 
     scoreReward: 300,
     visualScale: 1.1,
     ringColorHex: 0xff3b6b,
-    stats: { ...SHIROKO_ENEMY_STATS, maxHp: 320, attack: 26, evasion: 35, defense: 20, maxRange: 22 },
+    stats: { ...SHIROKO_ENEMY_STATS, maxHp: 100, attack: 20, evasion: 30, defense: 20, maxRange: 20 },
   },
   Boss2: {
     tier: 'Boss2',
@@ -224,7 +224,7 @@ export const ENEMY_TIER_PROFILES: Record<EnemyStrengthTier, EnemyTierProfile> = 
     scoreReward: 400,
     visualScale: 1.18,
     ringColorHex: 0xff2244,
-    stats: { ...SHIROKO_ENEMY_STATS, maxHp: 520, attack: 32, critRate: 25, critDamage: 220, evasion: 38, defense: 25, maxRange: 24 },
+    stats: { ...SHIROKO_ENEMY_STATS, maxHp: 150, attack: 24, critRate: 22, critDamage: 200, evasion: 35, defense: 22, maxRange: 22 },
   },
   Boss3: {
     tier: 'Boss3',
@@ -234,7 +234,7 @@ export const ENEMY_TIER_PROFILES: Record<EnemyStrengthTier, EnemyTierProfile> = 
     scoreReward: 500,
     visualScale: 1.26,
     ringColorHex: 0xff00aa,
-    stats: { ...SHIROKO_ENEMY_STATS, maxHp: 800, attack: 38, critRate: 30, critDamage: 250, evasion: 42, defense: 30, maxRange: 26 },
+    stats: { ...SHIROKO_ENEMY_STATS, maxHp: 200, attack: 28, critRate: 25, critDamage: 220, evasion: 38, defense: 25, maxRange: 24 },
   },
 };
 
@@ -256,16 +256,18 @@ export const MAX_CONCURRENT_ENEMIES: Record<EnemyCategory, number> = {
 export const LEVEL_UP_SKILL_POINTS = 1;
 
 /**
- * Computes scaled enemy HP, XP, and Score for endless scaling when player exceeds LV 8.
- * Below LV 9, uses the exact base tier profile values.
+ * Gentle stepped enemy scaling grouped every 5 player levels:
+ * - First 5 levels (LV 0..4): 1.0x base settings (unchanged)
+ * - Every 5 levels thereafter (LV 5..9 = 1.1x, LV 10..14 = 1.2x, LV 15..19 = 1.3x, ...)
+ *   increases enemy HP (and matching EXP/Score) by +0.1x per 5-level bracket.
  */
 export function resolveEnemyTierRuntime(
   tier: EnemyStrengthTier,
   playerLevel: number,
 ): { stats: CombatantStats; xpReward: number; scoreReward: number } {
   const base = ENEMY_TIER_PROFILES[tier];
-  const overflowLevels = Math.max(0, Math.floor(playerLevel) - 8);
-  if (overflowLevels === 0) {
+  const fiveLevelBracket = Math.floor(Math.max(0, Math.floor(playerLevel)) / 5);
+  if (fiveLevelBracket === 0) {
     return {
       stats: { ...base.stats },
       xpReward: base.xpReward,
@@ -273,16 +275,14 @@ export function resolveEnemyTierRuntime(
     };
   }
 
-  const hpScale = 1 + overflowLevels * 0.18;
-  const rewardScale = 1 + overflowLevels * 0.12;
+  const bracketMultiplier = 1 + fiveLevelBracket * 0.1;
   return {
     stats: {
       ...base.stats,
-      maxHp: Math.round(base.stats.maxHp * hpScale),
-      attack: Math.round(base.stats.attack * (1 + overflowLevels * 0.06)),
+      maxHp: Math.round(base.stats.maxHp * bracketMultiplier),
     },
-    xpReward: Math.round((base.xpReward * rewardScale) / 5) * 5,
-    scoreReward: Math.round((base.scoreReward * rewardScale) / 5) * 5,
+    xpReward: Math.round(base.xpReward * bracketMultiplier),
+    scoreReward: Math.round(base.scoreReward * bracketMultiplier),
   };
 }
 

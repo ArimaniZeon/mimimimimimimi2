@@ -4,6 +4,9 @@ Version format: **`Ver.X-Y-Z`** (`X` = Major update, `Y` = Minor feature update,
 
 ---
 
+## Ver.2-2-2 (2026-12-17) — Difficulty Balance
+- **Gentle 5-Level Enemy HP Scaling**: Rebalanced base enemy HP across all 9 tiers closer to original character values (`Weak1~3`: `10/15/20`, `Elite1~3`: `40/60/80`, `Boss1~3`: `100/150/200`) and switched endless level scaling to a gentle **5-level bracket**: first 5 levels (`LV 0–4`) stay at `1.0x` base settings, and every 5 levels thereafter increases HP (and matching EXP/Score) by only `+0.1x` (`LV 5–9: 1.1x`, `LV 10–14: 1.2x`, ...).
+
 ## Ver.2-2-1 (2026-12-17) — Map Size Tuning
 - **Resized 「十字商店街」 (Crossroad Shopping District) to `200 × 200`**: Compacted the reusable shopping district map from `500 × 500` to `200 × 200` units (`-100..+100`, playable bounds `-96..+96`) with 4×4 shop blocks & traversable narrow alleys per quadrant, Torii gates at `±62`, and tightened enemy proximity recycling (`64` units) for tighter combat pacing and even higher mobile performance.
 
