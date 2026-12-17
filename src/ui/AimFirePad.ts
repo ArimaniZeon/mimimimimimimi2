@@ -1,10 +1,11 @@
 export interface CameraLookPadCallbacks {
-  onLookDelta: (dx: number, dy: number) => void;
+  onStickChange: (x: number, y: number) => void;
 }
 
 /**
- * Bottom-right circular Camera Look Orb (Survivor-like mode):
- * Strictly controls camera rotation / viewing angle with zero tap-to-fire delay.
+ * Bottom-right Continuous 360° Analog Camera Joystick:
+ * Pushing left/right/up/down and holding keeps rotating the camera continuously
+ * at proportional angular speed until the player releases their finger!
  */
 export class AimFirePad {
   private padEl: HTMLElement;
@@ -12,10 +13,9 @@ export class AimFirePad {
   private callbacks: CameraLookPadCallbacks;
 
   private activePointerId = -1;
-  private startX = 0;
-  private startY = 0;
-  private lastX = 0;
-  private lastY = 0;
+  private centerX = 0;
+  private centerY = 0;
+  private maxRadius = 38;
 
   constructor(padEl: HTMLElement, callbacks: CameraLookPadCallbacks) {
     this.padEl = padEl;
@@ -30,6 +30,7 @@ export class AimFirePad {
     if (this.knobEl) {
       this.knobEl.style.transform = 'translate(-50%, -50%)';
     }
+    this.callbacks.onStickChange(0, 0);
   }
 
   private bindEvents(): void {
@@ -38,11 +39,11 @@ export class AimFirePad {
       e.preventDefault();
       e.stopPropagation();
 
+      const rect = this.padEl.getBoundingClientRect();
+      this.centerX = rect.left + rect.width / 2;
+      this.centerY = rect.top + rect.height / 2;
+      this.maxRadius = rect.width * 0.34;
       this.activePointerId = e.pointerId;
-      this.startX = e.clientX;
-      this.startY = e.clientY;
-      this.lastX = e.clientX;
-      this.lastY = e.clientY;
 
       this.padEl.classList.add('is-pressed', 'is-aiming');
 
@@ -51,20 +52,15 @@ export class AimFirePad {
       } catch {
         // Ignore if unsupported
       }
+
+      this.updateFromPoint(e.clientX, e.clientY);
     });
 
     this.padEl.addEventListener('pointermove', (e) => {
       if (e.pointerId !== this.activePointerId) return;
       e.preventDefault();
       e.stopPropagation();
-
-      const dx = e.clientX - this.lastX;
-      const dy = e.clientY - this.lastY;
-      this.lastX = e.clientX;
-      this.lastY = e.clientY;
-
-      this.callbacks.onLookDelta(dx, dy);
-      this.updateVisualOffset(e.clientX - this.startX, e.clientY - this.startY);
+      this.updateFromPoint(e.clientX, e.clientY);
     });
 
     const handleRelease = (e: PointerEvent) => {
@@ -78,16 +74,34 @@ export class AimFirePad {
     this.padEl.addEventListener('pointercancel', handleRelease);
   }
 
-  private updateVisualOffset(offX: number, offY: number): void {
-    if (!this.knobEl) return;
-    const maxOffset = 24;
-    const dist = Math.hypot(offX, offY);
-    let vx = offX;
-    let vy = offY;
-    if (dist > maxOffset) {
-      vx = (offX / dist) * maxOffset;
-      vy = (offY / dist) * maxOffset;
+  private updateFromPoint(clientX: number, clientY: number): void {
+    let dx = clientX - this.centerX;
+    let dy = clientY - this.centerY;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist > this.maxRadius) {
+      const ratio = this.maxRadius / dist;
+      dx *= ratio;
+      dy *= ratio;
     }
-    this.knobEl.style.transform = `translate(calc(-50% + ${vx.toFixed(1)}px), calc(-50% + ${vy.toFixed(1)}px))`;
+
+    if (this.knobEl) {
+      this.knobEl.style.transform = `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px))`;
+    }
+
+    const nx = dx / this.maxRadius;
+    const ny = dy / this.maxRadius;
+    const mag = Math.hypot(nx, ny);
+    const deadzone = 0.1;
+
+    if (mag < deadzone) {
+      this.callbacks.onStickChange(0, 0);
+      return;
+    }
+
+    // Rescale smoothly outside deadzone so slight tilts turn slowly and full edge turns fast continuously
+    const scaledMag = Math.min(1, (mag - deadzone) / (1 - deadzone));
+    const factor = scaledMag / mag;
+    this.callbacks.onStickChange(nx * factor, ny * factor);
   }
 }

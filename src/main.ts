@@ -400,9 +400,9 @@ async function bootstrap(): Promise<void> {
     scene.setJoystickVector(x, y);
   });
 
-  // Bottom-right Circular Camera Look Pad (Camera Rotation Only)
+  // Bottom-right Continuous 360° Analog Camera Look Orb
   const aimFirePad = new AimFirePad(aimFirePadEl, {
-    onLookDelta: (dx, dy) => scene.applyLookDelta(dx, dy, true),
+    onStickChange: (x, y) => scene.setCameraStickVector(x, y),
   });
 
   scene.updateViewport(orientation.getMetrics());

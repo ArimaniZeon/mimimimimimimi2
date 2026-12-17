@@ -132,6 +132,8 @@ const ATTACK_ING_SHOT_TIME = 0.08;
 const ATTACK_ING_DURATION = 0.42;
 const ENEMY_ATTACK_ING_SHOT_TIME = 0.1;
 const ENEMY_ATTACK_ING_DURATION = 0.34;
+const CAMERA_STICK_YAW_SPEED = 2.65; // rad/sec continuous rotation when holding right orb
+const CAMERA_STICK_PITCH_SPEED = 1.25; // rad/sec continuous vertical tilt
 
 export class ShooterScene {
   private container: HTMLElement;
@@ -171,14 +173,16 @@ export class ShooterScene {
   private currentFov = 56;
   private inputBlocked = false;
 
-  // Dual Input Sources (Keyboard WASD + Mobile Circular Orb Joystick)
+  // Dual Input Sources (Keyboard WASD + Mobile Left Move Orb + Mobile Right Camera Orb)
   private keyMove = { up: false, down: false, left: false, right: false };
   private stickMove = { x: 0, y: 0 };
+  private cameraStick = { x: 0, y: 0 };
 
   // Player Auto-Combat State Machine (No cover/crouch)
   private phase: ActionPhase = 'idle';
   private phaseTimer = 0;
   private shotFiredThisPhase = false;
+  private delayMovingVisual = false;
   private idleTimer = 0;
   private lockedTargetUid = -1;
 
@@ -434,7 +438,22 @@ export class ShooterScene {
     if (blocked) {
       this.isDragging = false;
       this.activeDragPointerId = -1;
+      this.cameraStick.x = 0;
+      this.cameraStick.y = 0;
     }
+  }
+
+  setCameraStickVector(x: number, y: number): void {
+    if (this.sceneMode !== 'playing' || this.paused || this.inputBlocked) {
+      this.cameraStick.x = 0;
+      this.cameraStick.y = 0;
+      return;
+    }
+    if (Math.hypot(x, y) > 0.08) {
+      this.registerActivity();
+    }
+    this.cameraStick.x = THREE.MathUtils.clamp(x, -1, 1);
+    this.cameraStick.y = THREE.MathUtils.clamp(y, -1, 1);
   }
 
   applyLookDelta(dx: number, dy: number, isTouch = false): void {
@@ -651,6 +670,7 @@ export class ShooterScene {
         break;
 
       case 'attack_delay':
+        this.delayMovingVisual = false;
         this.phaseTimer = anim
           ? anim.playClip('Normal_Attack_Delay', {
               loop: false,
@@ -851,6 +871,17 @@ export class ShooterScene {
   }
 
   private updateGameplay(dt: number, elapsed: number): void {
+    // 0. Continuous 360° Camera Rotation from Right Analog Orb (keeps rotating while held!)
+    if (!this.inputBlocked && Math.hypot(this.cameraStick.x, this.cameraStick.y) > 0.05) {
+      this.registerActivity();
+      this.cameraYaw -= this.cameraStick.x * CAMERA_STICK_YAW_SPEED * dt;
+      this.cameraPitch = THREE.MathUtils.clamp(
+        this.cameraPitch - this.cameraStick.y * CAMERA_STICK_PITCH_SPEED * dt,
+        -0.58,
+        0.15,
+      );
+    }
+
     const move = this.getCombinedMoveVector();
     const isMovingInput = move.mag > 0.1;
 
@@ -873,7 +904,7 @@ export class ShooterScene {
       this.targetLockRing.visible = false;
     }
 
-    // 3. Player Phase State Machine (Survivor Auto-Fire + Full Original Animation Sequence)
+    // 3. Player Phase State Machine (True Survivor Auto-Fire: NEVER blocked by movement!)
     if (this.phase === 'death') {
       this.phaseTimer -= dt;
       if (this.phaseTimer <= 0) {
@@ -883,7 +914,7 @@ export class ShooterScene {
     }
 
     if (this.phase === 'reload') {
-      // Reload CD: cannot shoot and cannot move until magazine is reloaded
+      // Reload CD: finishes reloading before moving or shooting
       this.phaseTimer -= dt;
       if (this.phaseTimer <= 0) {
         this.ammo = this.playerStats.maxAmmo;
@@ -893,22 +924,21 @@ export class ShooterScene {
       return;
     }
 
-    // Auto-reload immediately if magazine is empty and player isn't mid-shot/reloading
+    // Auto-reload immediately if magazine is empty and player isn't mid-shot/cooldown
     if (this.ammo <= 0 && this.phase !== 'attack_ing' && this.phase !== 'attack_delay') {
       this.startReload();
       return;
     }
 
     if (this.phase === 'attack_start') {
+      // Allow responsive strafe movement WITHOUT cancelling auto-fire!
       if (isMovingInput) {
         this.registerActivity();
-        this.applyMovement(move.x, move.y, move.mag, dt);
-        this.enterPhase('move');
-        return;
+        this.applyMovementOnly(move.x, move.y, move.mag * 0.65, dt);
       }
       if (autoTarget) {
         const aimYaw = this.yawFromTo(this.playerAnchor.position, autoTarget.anchor.position);
-        this.characterFacingYaw = this.lerpAngle(this.characterFacingYaw, aimYaw, Math.min(1, dt * 18));
+        this.characterFacingYaw = this.lerpAngle(this.characterFacingYaw, aimYaw, Math.min(1, dt * 20));
         this.playerAnchor.rotation.y = this.characterFacingYaw;
       }
       this.phaseTimer -= dt;
@@ -916,16 +946,20 @@ export class ShooterScene {
         if (autoTarget && this.ammo > 0) {
           this.enterPhase('attack_ing');
         } else {
-          this.enterPhase('attack_end');
+          this.enterPhase(isMovingInput ? 'move' : 'attack_end');
         }
       }
       return;
     }
 
     if (this.phase === 'attack_ing') {
+      if (isMovingInput) {
+        this.registerActivity();
+        this.applyMovementOnly(move.x, move.y, move.mag * 0.55, dt);
+      }
       if (autoTarget) {
         const aimYaw = this.yawFromTo(this.playerAnchor.position, autoTarget.anchor.position);
-        this.characterFacingYaw = this.lerpAngle(this.characterFacingYaw, aimYaw, Math.min(1, dt * 20));
+        this.characterFacingYaw = this.lerpAngle(this.characterFacingYaw, aimYaw, Math.min(1, dt * 22));
         this.playerAnchor.rotation.y = this.characterFacingYaw;
       }
       this.phaseTimer -= dt;
@@ -950,48 +984,67 @@ export class ShooterScene {
     }
 
     if (this.phase === 'attack_delay') {
-      // Shell-ejection CD: responsive movement dodge cancels into Move_Ing
+      // Shell-ejection CD ticks down smoothly even while running/dodging with Move_Ing!
       if (isMovingInput) {
         this.registerActivity();
         this.applyMovement(move.x, move.y, move.mag, dt);
-        this.enterPhase('move');
-        return;
-      }
-
-      if (autoTarget) {
-        const aimYaw = this.yawFromTo(this.playerAnchor.position, autoTarget.anchor.position);
-        this.characterFacingYaw = this.lerpAngle(this.characterFacingYaw, aimYaw, Math.min(1, dt * 14));
-        this.playerAnchor.rotation.y = this.characterFacingYaw;
+        if (!this.delayMovingVisual) {
+          this.delayMovingVisual = true;
+          this.activeCharacter?.animator?.playClip('Move_Ing', {
+            loop: true,
+            fadeSec: 0.1,
+            timeScale: this.playerStats.speed,
+          });
+        }
+      } else {
+        if (this.delayMovingVisual) {
+          this.delayMovingVisual = false;
+          this.activeCharacter?.animator?.playClip('Normal_Attack_Delay', {
+            loop: false,
+            fadeSec: 0.1,
+            timeScale: 1.15 * this.playerStats.speed,
+          });
+        }
+        if (autoTarget) {
+          const aimYaw = this.yawFromTo(this.playerAnchor.position, autoTarget.anchor.position);
+          this.characterFacingYaw = this.lerpAngle(this.characterFacingYaw, aimYaw, Math.min(1, dt * 16));
+          this.playerAnchor.rotation.y = this.characterFacingYaw;
+        }
       }
 
       this.phaseTimer -= dt;
       if (this.phaseTimer <= 0) {
         if (this.ammo <= 0) {
-          // Magazine empty -> automatically triggers Normal_Reload!
           this.startReload();
         } else if (autoTarget) {
-          // Enemy still in range -> automatically chains back into Normal_Attack_Ing!
+          // Immediately snap toward nearest enemy and fire next shot (even while kiting!)
+          this.characterFacingYaw = this.yawFromTo(this.playerAnchor.position, autoTarget.anchor.position);
+          this.playerAnchor.rotation.y = this.characterFacingYaw;
           this.enterPhase('attack_ing');
         } else {
-          // No enemy in range -> exits shooting cleanly via Normal_Attack_End!
-          this.enterPhase('attack_end');
+          this.enterPhase(isMovingInput ? 'move' : 'attack_end');
         }
       }
       return;
     }
 
     if (this.phase === 'attack_end') {
+      if (autoTarget) {
+        this.registerActivity();
+        if (this.ammo <= 0) {
+          this.startReload();
+        } else {
+          if (isMovingInput) this.applyMovementOnly(move.x, move.y, move.mag * 0.65, dt);
+          this.characterFacingYaw = this.yawFromTo(this.playerAnchor.position, autoTarget.anchor.position);
+          this.playerAnchor.rotation.y = this.characterFacingYaw;
+          this.enterPhase('attack_start');
+        }
+        return;
+      }
       if (isMovingInput) {
         this.registerActivity();
         this.applyMovement(move.x, move.y, move.mag, dt);
         this.enterPhase('move');
-        return;
-      }
-      if (autoTarget && this.ammo > 0) {
-        this.registerActivity();
-        this.characterFacingYaw = this.yawFromTo(this.playerAnchor.position, autoTarget.anchor.position);
-        this.playerAnchor.rotation.y = this.characterFacingYaw;
-        this.enterPhase('attack_start');
         return;
       }
       this.phaseTimer -= dt;
@@ -1001,22 +1054,28 @@ export class ShooterScene {
       return;
     }
 
-    // Movement / Stop / Auto-Engage / Idle / Standby
+    // Any enemy within maxRange ALWAYS triggers auto-fire — whether standing still OR moving!
+    if (autoTarget) {
+      this.registerActivity();
+      if (this.ammo <= 0) {
+        this.startReload();
+        return;
+      }
+      if (isMovingInput) {
+        this.applyMovementOnly(move.x, move.y, move.mag * 0.65, dt);
+      }
+      this.characterFacingYaw = this.yawFromTo(this.playerAnchor.position, autoTarget.anchor.position);
+      this.playerAnchor.rotation.y = this.characterFacingYaw;
+      this.enterPhase('attack_start');
+      return;
+    }
+
+    // No enemy in range: Free Movement / Stop / Idle / Standby
     if (isMovingInput) {
       this.registerActivity();
       this.applyMovement(move.x, move.y, move.mag, dt);
       if (this.phase !== 'move') {
         this.enterPhase('move');
-      }
-    } else if (autoTarget) {
-      // Enemy is inside Miyo's maxRange and player is ready -> automatically trigger attack!
-      this.registerActivity();
-      if (this.ammo <= 0) {
-        this.startReload();
-      } else {
-        this.characterFacingYaw = this.yawFromTo(this.playerAnchor.position, autoTarget.anchor.position);
-        this.playerAnchor.rotation.y = this.characterFacingYaw;
-        this.enterPhase('attack_start');
       }
     } else if (this.phase === 'move') {
       this.enterPhase('move_end');
@@ -1051,6 +1110,17 @@ export class ShooterScene {
 
     const targetYaw = Math.atan2(-moveDir.x, -moveDir.z);
     this.characterFacingYaw = this.lerpAngle(this.characterFacingYaw, targetYaw, Math.min(1, dt * 13));
+  }
+
+  /** Moves player position without overriding characterFacingYaw (used while auto-aiming at enemy) */
+  private applyMovementOnly(inputX: number, inputY: number, mag: number, dt: number): void {
+    const moveSpeed = BASE_MOVE_SPEED * this.playerStats.speed * mag;
+    const moveDir = new THREE.Vector3(inputX, 0, -inputY).normalize();
+    moveDir.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.cameraYaw);
+
+    const nextX = this.playerAnchor.position.x + moveDir.x * moveSpeed * dt;
+    const nextZ = this.playerAnchor.position.z + moveDir.z * moveSpeed * dt;
+    this.moveActorWithCollision(this.playerAnchor.position, nextX, nextZ, PLAYER_RADIUS);
   }
 
   private fireActualBullet(preferredTarget: EnemyRuntime | null): void {
@@ -1089,12 +1159,17 @@ export class ShooterScene {
 
     const targetPoint = new THREE.Vector3(
       target.anchor.position.x,
-      0.98,
+      1.08,
       target.anchor.position.z,
     );
-    const toTarget = targetPoint.clone().sub(startPoint);
+    const losOrigin = new THREE.Vector3(
+      this.playerAnchor.position.x,
+      1.16,
+      this.playerAnchor.position.z,
+    );
+    const toTarget = targetPoint.clone().sub(losOrigin);
     const dist = toTarget.length();
-    const dir = toTarget.normalize();
+    const dir = dist > 0.001 ? toTarget.clone().divideScalar(dist) : new THREE.Vector3(0, 0, -1);
 
     if (dist > this.playerStats.maxRange + 0.6) {
       const endPoint = startPoint.clone().addScaledVector(dir, this.playerStats.maxRange);
@@ -1102,12 +1177,15 @@ export class ShooterScene {
       return;
     }
 
-    const obstacleHitDist = this.intersectObstacleAlongRay(startPoint, dir, dist);
-    if (obstacleHitDist !== null) {
-      const endPoint = startPoint.clone().addScaledVector(dir, obstacleHitDist);
-      this.spawnTracer(startPoint, endPoint, 0xffd27d);
-      this.callbacks.onCombatFeedback({ target: 'enemy', kind: 'cover_block', damage: 0 });
-      return;
+    // Check obstacle blocking only when target is not point-blank right beside Miyo
+    if (dist > 0.9) {
+      const obstacleHitDist = this.intersectObstacleAlongRay(losOrigin, dir, dist);
+      if (obstacleHitDist !== null) {
+        const endPoint = losOrigin.clone().addScaledVector(dir, obstacleHitDist);
+        this.spawnTracer(startPoint, endPoint, 0xffd27d);
+        this.callbacks.onCombatFeedback({ target: 'enemy', kind: 'cover_block', damage: 0 });
+        return;
+      }
     }
 
     this.spawnTracer(startPoint, targetPoint, 0xffd27d);
@@ -1598,6 +1676,7 @@ export class ShooterScene {
   private clearAllInputs(): void {
     this.keyMove = { up: false, down: false, left: false, right: false };
     this.stickMove = { x: 0, y: 0 };
+    this.cameraStick = { x: 0, y: 0 };
   }
 
   private emitAmmoState(): void {

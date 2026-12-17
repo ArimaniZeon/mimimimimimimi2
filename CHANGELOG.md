@@ -4,6 +4,10 @@ Version format: **`Ver.X-Y-Z`** (`X` = Major update, `Y` = Minor feature update,
 
 ---
 
+## Ver.2-0-1 (2026-12-17) — Bugfix
+- **Fixed Auto-Fire Blocked During Movement**: Previously holding the left joystick to walk/dodge cancelled `attack_start`/`attack_delay` and skipped auto-fire until the player completely stopped (often behind an obstacle). Now Miyo automatically engages any reinforcement enemy in `maxRange` even while moving/kiting, firing reliably in the open or point-blank while letting the player run with `Move_Ing` during `attack_delay` cooldown.
+- **Continuous 360° Right Camera Joystick**: Converted the bottom-right camera circle from a finite swipe pad to a continuous analog joystick — holding left or right keeps rotating the camera smoothly 360° until released.
+
 ## Ver.2-0-0 (2026-12-17) — Major Update (Survivor-Like Mode)
 - **Genre Shift to 3D Survivor-Like Action Shooter**: Removed cover/crouch/kneel mechanics and the left-side blue Cover button; kept only 3 spaced street obstacles for open kiting (approaching them never triggers crouching).
 - **Auto-Aim & Auto-Fire Combat**: Miyo automatically locks onto the closest alive enemy within `maxRange` (with a glowing mint-green ground lock ring) and fires automatically using the full original animation chain (`Normal_Attack_Start → Normal_Attack_Ing → Normal_Attack_Delay → Normal_Attack_End`). Moving with the joystick responsively interrupts to dodge bullets.
