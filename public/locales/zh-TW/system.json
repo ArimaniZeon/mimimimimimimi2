@@ -11,7 +11,7 @@
     "saveCleared": "已清除存檔。",
     "stageAutoSaved": "關卡完成！已自動保存存檔。",
     "upgradeSaved": "強化配點已保存！",
-    "levelUp": "等級提升！達到 Lv. {{level}}（獲得 +{{sp}} 技能點）"
+    "levelUp": "等級提升！達到 Lv. {{level}}（+{{sp}} 技能點・血量全滿！）"
   },
   "wave": {
     "stage1Wave2": "第 2 / 3 波 — 兩名三一學生正從遠方街道盡頭先後跑來增援！",

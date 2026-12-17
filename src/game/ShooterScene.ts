@@ -5,13 +5,18 @@ import type { ViewportMetrics } from '../core/OrientationManager';
 import {
   computeMiyoStats,
   createDefaultUpgradeLevels,
-  ENEMY_PROFILES_BY_ID,
+  ENEMY_TIER_PROFILES,
+  MAX_CONCURRENT_ENEMIES,
+  resolveEnemyTierRuntime,
   resolveHitDamage,
   type CombatantStats,
   type EnemyArchetypeId,
+  type EnemyCategory,
+  type EnemyStrengthTier,
 } from '../core/CombatStats';
 import {
   CROSSROAD_SURVIVOR_RUN,
+  getEndlessSpawnRuleForLevel,
   type SpawnDirection,
   type SurvivorRunDefinition,
 } from '../core/SurvivorRunConfig';
@@ -42,6 +47,7 @@ export interface RunResultSummary {
   mapId: string;
   rank: ResultRank;
   kills: number;
+  score: number;
   elapsedSec: number;
   hp: number;
   maxHp: number;
@@ -49,19 +55,23 @@ export interface RunResultSummary {
 
 export interface ShooterStateSnapshot {
   kills: number;
+  score: number;
   elapsedSec: number;
   hp: number;
   ammo: number;
-  waveIndex: number;
 }
 
 export interface ShooterCallbacks {
   onAmmoChange: (ammo: number, maxAmmo: number, reloading: boolean, coolingDown: boolean) => void;
   onHpChange: (hp: number, maxHp: number) => void;
-  onEnemyKilled: (enemyId: EnemyArchetypeId, xpReward: number, totalKills: number) => void;
+  onEnemyKilled: (
+    tier: EnemyStrengthTier,
+    xpReward: number,
+    scoreReward: number,
+    totalKills: number,
+  ) => void;
   onShotFired: () => void;
   onEnemyShotFired: () => void;
-  onWaveStart: (waveNumber: number, totalWaves: number, bannerKey?: string) => void;
   onCombatFeedback: (event: CombatFeedbackEvent) => void;
   onPlayerDamaged: (hp: number, maxHp: number) => void;
   onReloadStart: () => void;
@@ -97,10 +107,14 @@ interface TracerBeam {
 
 interface EnemyRuntime {
   uid: number;
+  tier: EnemyStrengthTier;
+  category: EnemyCategory;
   archetypeId: EnemyArchetypeId;
   xpReward: number;
+  scoreReward: number;
   anchor: THREE.Group;
   hitbox: THREE.Mesh;
+  tierRing: THREE.Mesh | null;
   character: LoadedCharacter | null;
   stats: CombatantStats;
   hp: number;
@@ -116,14 +130,6 @@ interface EnemyRuntime {
   strafeSign: number;
   animAccumDt: number;
   removed: boolean;
-}
-
-interface PendingEnemySpawn {
-  enemyId: EnemyArchetypeId;
-  direction: SpawnDirection;
-  minDist: number;
-  maxDist: number;
-  remainingSec: number;
 }
 
 const PLAYER_RADIUS = 0.36;
@@ -151,17 +157,22 @@ export class ShooterScene {
   private sunLight: THREE.DirectionalLight | null = null;
   private blobShadowGeo: THREE.CircleGeometry;
   private blobShadowMat: THREE.MeshBasicMaterial;
+  private tierRingGeo: THREE.RingGeometry;
+  private tierRingMats = new Map<number, THREE.MeshBasicMaterial>();
   private playerAnchor = new THREE.Group();
   private activeCharacter: LoadedCharacter | null = null;
   private targetLockRing: THREE.Mesh;
 
-  // Multi-enemy & Survivor Wave Management
-  private currentRun: SurvivorRunDefinition = CROSSROAD_SURVIVOR_RUN;
-  private currentWaveIndex = 0;
+  // Endless Level-Driven Enemy Spawner (No Waves; Caps: 20 Weak / 5 Elite / 1 Boss)
+  private playerLevel = 0;
+  private weakCycleIndex = 0;
+  private eliteCycleIndex = 0;
+  private weakSpawnTimer = 0;
+  private eliteSpawnTimer = 0;
+  private bossSpawnTimer = 0;
   private nextEnemyUid = 1;
   private animFrameCounter = 0;
   private enemies: EnemyRuntime[] = [];
-  private pendingSpawns: PendingEnemySpawn[] = [];
   private enemySpawner: ((enemyId: EnemyArchetypeId) => LoadedCharacter | null) | null = null;
 
   private enemyBolts: EnemyBolt[] = [];
@@ -193,11 +204,12 @@ export class ShooterScene {
   private idleTimer = 0;
   private lockedTargetUid = -1;
 
-  // Player Dynamic Stats & Survivor Run Counters (No Score)
+  // Player Dynamic Stats & Endless Survivor Run Counters
   private playerStats: CombatantStats = computeMiyoStats(createDefaultUpgradeLevels());
   private ammo = this.playerStats.maxAmmo;
   private hp = this.playerStats.maxHp;
   private kills = 0;
+  private score = 0;
   private elapsedSec = 0;
 
   // Pointer Look (Camera rotation ONLY — no manual shooting on click)
@@ -224,7 +236,7 @@ export class ShooterScene {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.container.appendChild(this.renderer.domElement);
 
-    // Lightweight blob shadow shared by all enemy clones for smooth 60 FPS mobile crowds
+    // Lightweight blob shadow & shared tier ring geometry for smooth endless mobile crowds
     this.blobShadowGeo = new THREE.CircleGeometry(0.42, 14);
     this.blobShadowGeo.rotateX(-Math.PI / 2);
     this.blobShadowMat = new THREE.MeshBasicMaterial({
@@ -233,6 +245,8 @@ export class ShooterScene {
       opacity: 0.42,
       depthWrite: false,
     });
+    this.tierRingGeo = new THREE.RingGeometry(0.45, 0.56, 22);
+    this.tierRingGeo.rotateX(-Math.PI / 2);
 
     this.setupLighting();
     this.arenaMap = createArenaMap(CROSSROAD_SURVIVOR_RUN.mapId);
@@ -275,6 +289,11 @@ export class ShooterScene {
     this.clearAllEnemies();
     this.blobShadowGeo.dispose();
     this.blobShadowMat.dispose();
+    this.tierRingGeo.dispose();
+    for (const mat of this.tierRingMats.values()) {
+      mat.dispose();
+    }
+    this.tierRingMats.clear();
     this.renderer.dispose();
   }
 
@@ -375,18 +394,37 @@ export class ShooterScene {
     }
   }
 
+  /** Restores Miyo's HP to 100% (called on every Level Up) */
+  healToFull(): void {
+    this.hp = this.playerStats.maxHp;
+    this.callbacks.onHpChange(this.hp, this.playerStats.maxHp);
+  }
+
+  /** Syncs current player level to the Endless Level-Driven Spawner */
+  setPlayerLevel(level: number): void {
+    const prevRule = getEndlessSpawnRuleForLevel(this.playerLevel);
+    this.playerLevel = Math.max(0, Math.floor(level));
+    const nextRule = getEndlessSpawnRuleForLevel(this.playerLevel);
+
+    // When a stronger category newly unlocks, bring its first unit in promptly!
+    if (prevRule.eliteCycle.length === 0 && nextRule.eliteCycle.length > 0) {
+      this.eliteSpawnTimer = Math.min(this.eliteSpawnTimer, 1.5);
+    }
+    if (prevRule.bossTier === null && nextRule.bossTier !== null) {
+      this.bossSpawnTimer = Math.min(this.bossSpawnTimer, 2.5);
+    }
+  }
+
   startSurvivorRun(
     run: SurvivorRunDefinition = CROSSROAD_SURVIVOR_RUN,
-    initial?: Partial<ShooterStateSnapshot>,
+    initial?: Partial<ShooterStateSnapshot> & { level?: number },
   ): void {
-    this.currentRun = run;
-    const startWaveIdx = Math.max(
-      0,
-      Math.min(run.waves.length - 1, initial?.waveIndex ?? 0),
-    );
-    this.currentWaveIndex = startWaveIdx;
+    this.playerLevel = Math.max(0, Math.floor(initial?.level ?? 0));
+    this.weakCycleIndex = 0;
+    this.eliteCycleIndex = 0;
 
     this.kills = Math.max(0, initial?.kills ?? 0);
+    this.score = Math.max(0, initial?.score ?? 0);
     this.elapsedSec = Math.max(0, initial?.elapsedSec ?? 0);
     this.hp = Math.max(
       1,
@@ -413,17 +451,27 @@ export class ShooterScene {
     this.enterPhase('idle');
     this.emitHudState();
 
-    // Begin active wave immediately on the Crossroad Shopping District!
-    this.startWave(startWaveIdx);
+    // Seed initial enemies immediately according to current player level (no wave banners!)
+    const rule = getEndlessSpawnRuleForLevel(this.playerLevel);
+    this.weakSpawnTimer = rule.weakIntervalSec * 0.7;
+    this.eliteSpawnTimer = rule.eliteIntervalSec > 0 ? Math.min(3.0, rule.eliteIntervalSec) : 0;
+    this.bossSpawnTimer = rule.bossIntervalSec > 0 ? Math.min(5.0, rule.bossIntervalSec) : 0;
+
+    const dirs: SpawnDirection[] = ['north', 'east', 'west'];
+    for (let i = 0; i < 3; i += 1) {
+      const tier = rule.weakCycle[this.weakCycleIndex % rule.weakCycle.length];
+      this.weakCycleIndex += 1;
+      this.spawnEnemyTier(tier, dirs[i % dirs.length], 22, 30);
+    }
   }
 
   getStateSnapshot(): ShooterStateSnapshot {
     return {
       kills: this.kills,
+      score: this.score,
       elapsedSec: this.elapsedSec,
       hp: this.hp,
       ammo: this.ammo,
-      waveIndex: this.currentWaveIndex,
     };
   }
 
@@ -498,33 +546,31 @@ export class ShooterScene {
   }
 
   // =========================================================================
-  // Survivor Wave Spawning & Multi-Enemy Lifecycle (500x500 Crossroad District)
+  // Endless Level-Driven Spawning & Multi-Enemy Lifecycle (500x500 Crossroad)
+  // Concurrent Field Caps: max 20 Weak, max 5 Elite, max 1 Boss
   // =========================================================================
-  private startWave(waveIndex: number): void {
-    const wave = this.currentRun.waves[waveIndex];
-    if (!wave) return;
-
-    this.currentWaveIndex = waveIndex;
-    this.pendingSpawns = [];
-
-    for (const entry of wave.entries) {
-      for (let i = 0; i < entry.count; i += 1) {
-        const delay = Math.max(0, entry.initialDelaySec + i * entry.staggerSec);
-        if (delay <= 0.001) {
-          this.spawnEnemyDynamic(entry.enemyId, entry.direction, entry.minDist, entry.maxDist);
-        } else {
-          this.pendingSpawns.push({
-            enemyId: entry.enemyId,
-            direction: entry.direction,
-            minDist: entry.minDist,
-            maxDist: entry.maxDist,
-            remainingSec: delay,
-          });
-        }
-      }
+  private getTierRingMaterial(colorHex: number): THREE.MeshBasicMaterial {
+    let mat = this.tierRingMats.get(colorHex);
+    if (!mat) {
+      mat = new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: 0.78,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      this.tierRingMats.set(colorHex, mat);
     }
+    return mat;
+  }
 
-    this.callbacks.onWaveStart(wave.waveNumber, this.currentRun.waves.length, wave.bannerKey);
+  private countAliveByCategory(): Record<EnemyCategory, number> {
+    const counts: Record<EnemyCategory, number> = { weak: 0, elite: 0, boss: 0 };
+    for (const e of this.enemies) {
+      if (e.phase === 'death' || e.removed) continue;
+      counts[e.category] += 1;
+    }
+    return counts;
   }
 
   private findValidSpawnPosition(
@@ -597,25 +643,46 @@ export class ShooterScene {
     return { x: 0, z: -26 };
   }
 
-  private spawnEnemyDynamic(
-    enemyId: EnemyArchetypeId,
+  private spawnEnemyTier(
+    tier: EnemyStrengthTier,
     direction: SpawnDirection,
     minDist: number,
     maxDist: number,
   ): void {
+    const profile = ENEMY_TIER_PROFILES[tier];
+    const aliveCounts = this.countAliveByCategory();
+    if (aliveCounts[profile.category] >= MAX_CONCURRENT_ENEMIES[profile.category]) {
+      return;
+    }
+
     const uid = this.nextEnemyUid++;
-    const profile = ENEMY_PROFILES_BY_ID[enemyId];
-    const stats = { ...profile.stats };
+    const resolved = resolveEnemyTierRuntime(tier, this.playerLevel);
     const pos = this.findValidSpawnPosition(direction, minDist, maxDist);
 
     const anchor = new THREE.Group();
-    anchor.name = `enemy:${enemyId}:${uid}`;
+    anchor.name = `enemy:${tier}:${uid}`;
     anchor.position.set(pos.x, 0, pos.z);
 
     // Lightweight blob shadow under each enemy (zero GPU shadow-pass cost!)
     const shadowDisc = new THREE.Mesh(this.blobShadowGeo, this.blobShadowMat);
     shadowDisc.position.set(0, 0.03, 0);
+    shadowDisc.scale.setScalar(profile.visualScale);
     anchor.add(shadowDisc);
+
+    // Ground tier indicator ring so Elite & Boss tiers stand out immediately
+    let tierRing: THREE.Mesh | null = null;
+    if (profile.ringColorHex !== null) {
+      tierRing = new THREE.Mesh(this.tierRingGeo, this.getTierRingMaterial(profile.ringColorHex));
+      tierRing.position.set(0, 0.035, 0);
+      const ringScale =
+        profile.category === 'boss'
+          ? 1.48
+          : profile.category === 'elite'
+            ? 1.24
+            : 0.96;
+      tierRing.scale.setScalar(ringScale);
+      anchor.add(tierRing);
+    }
 
     const hitboxMat = new THREE.MeshBasicMaterial({
       visible: true,
@@ -629,8 +696,9 @@ export class ShooterScene {
     hitbox.userData.enemyUid = uid;
     anchor.add(hitbox);
 
-    const character = this.enemySpawner ? this.enemySpawner(enemyId) : null;
+    const character = this.enemySpawner ? this.enemySpawner(profile.archetypeId) : null;
     if (character) {
+      character.root.scale.setScalar(profile.visualScale);
       anchor.add(character.root);
     }
 
@@ -644,14 +712,18 @@ export class ShooterScene {
 
     const runtime: EnemyRuntime = {
       uid,
-      archetypeId: enemyId,
-      xpReward: profile.xpReward,
+      tier,
+      category: profile.category,
+      archetypeId: profile.archetypeId,
+      xpReward: resolved.xpReward,
+      scoreReward: resolved.scoreReward,
       anchor,
       hitbox,
+      tierRing,
       character,
-      stats,
-      hp: stats.maxHp,
-      ammo: stats.maxAmmo,
+      stats: resolved.stats,
+      hp: resolved.stats.maxHp,
+      ammo: resolved.stats.maxAmmo,
       facingYaw,
       phase: 'idle',
       phaseTimer: 0,
@@ -678,7 +750,6 @@ export class ShooterScene {
   }
 
   private clearAllEnemies(): void {
-    this.pendingSpawns = [];
     for (let i = this.enemies.length - 1; i >= 0; i -= 1) {
       this.removeEnemyAt(i);
     }
@@ -1329,51 +1400,75 @@ export class ShooterScene {
 
     if (e.hp <= 0) {
       this.kills += 1;
+      this.score += e.scoreReward;
       e.bufferedNextShot = false;
       e.burstRemaining = 0;
       this.enterEnemyPhase(e, 'death');
-      this.callbacks.onEnemyKilled(e.archetypeId, e.xpReward, this.kills);
+      this.callbacks.onEnemyKilled(e.tier, e.xpReward, e.scoreReward, this.kills);
     }
   }
 
   // =========================================================================
-  // Multi-Enemy AI & Wave Progression Director (No Cover/Crouching)
+  // Endless Level-Driven Spawn Director & Multi-Enemy AI (Caps: 20/5/1)
   // =========================================================================
   private updateWaveAndEnemies(dt: number): void {
-    for (let i = this.pendingSpawns.length - 1; i >= 0; i -= 1) {
-      const pending = this.pendingSpawns[i];
-      pending.remainingSec -= dt;
-      if (pending.remainingSec <= 0) {
-        this.pendingSpawns.splice(i, 1);
-        this.spawnEnemyDynamic(
-          pending.enemyId,
-          pending.direction,
-          pending.minDist,
-          pending.maxDist,
-        );
-      }
-    }
+    const pPos = this.playerAnchor.position;
 
     for (let i = this.enemies.length - 1; i >= 0; i -= 1) {
       const e = this.enemies[i];
       this.updateSingleEnemyAI(e, dt);
+
+      // Recycle far-behind enemies (>76u away) in the 500x500 city so active cap slots stay near Miyo
+      if (!e.removed && e.phase !== 'death' && pPos.distanceToSquared(e.anchor.position) > 76 * 76) {
+        const nextPos = this.findValidSpawnPosition('around', 28, 42);
+        e.anchor.position.set(nextPos.x, 0, nextPos.z);
+        e.moveGoal = null;
+      }
+
       if (e.removed) {
         this.removeEnemyAt(i);
       }
     }
 
-    if (
-      this.sceneMode === 'playing' &&
-      this.phase !== 'death' &&
-      this.enemies.length === 0 &&
-      this.pendingSpawns.length === 0
-    ) {
-      if (this.currentWaveIndex + 1 < this.currentRun.waves.length) {
-        this.startWave(this.currentWaveIndex + 1);
-      } else {
-        const hpRatio = this.hp / Math.max(1, this.playerStats.maxHp);
-        const rank: ResultRank = hpRatio > 0.5 ? 'victory' : 'mediocre';
-        this.finishRun(rank);
+    if (this.sceneMode !== 'playing' || this.phase === 'death') {
+      return;
+    }
+
+    const rule = getEndlessSpawnRuleForLevel(this.playerLevel);
+    const counts = this.countAliveByCategory();
+
+    // 1. Weak Spawner (max 20 concurrent; exact Weak1 / Weak2 / Weak3 ratios per level)
+    const weakCap = Math.min(rule.targetWeakCount, MAX_CONCURRENT_ENEMIES.weak);
+    if (counts.weak < weakCap && rule.weakCycle.length > 0) {
+      this.weakSpawnTimer -= dt;
+      if (this.weakSpawnTimer <= 0) {
+        const tier = rule.weakCycle[this.weakCycleIndex % rule.weakCycle.length];
+        this.weakCycleIndex += 1;
+        this.spawnEnemyTier(tier, 'around', 24, 38);
+        this.weakSpawnTimer = rule.weakIntervalSec;
+      }
+    } else {
+      this.weakSpawnTimer = Math.max(this.weakSpawnTimer, 0.35);
+    }
+
+    // 2. Elite Spawner (max 5 concurrent; unlocks at LV3+)
+    const eliteCap = Math.min(rule.targetEliteCount, MAX_CONCURRENT_ENEMIES.elite);
+    if (rule.eliteCycle.length > 0 && counts.elite < eliteCap) {
+      this.eliteSpawnTimer -= dt;
+      if (this.eliteSpawnTimer <= 0) {
+        const tier = rule.eliteCycle[this.eliteCycleIndex % rule.eliteCycle.length];
+        this.eliteCycleIndex += 1;
+        this.spawnEnemyTier(tier, 'around', 26, 40);
+        this.eliteSpawnTimer = rule.eliteIntervalSec;
+      }
+    }
+
+    // 3. Boss Spawner (max 1 concurrent; unlocks at LV5+)
+    if (rule.bossTier !== null && counts.boss < MAX_CONCURRENT_ENEMIES.boss) {
+      this.bossSpawnTimer -= dt;
+      if (this.bossSpawnTimer <= 0) {
+        this.spawnEnemyTier(rule.bossTier, 'around', 30, 42);
+        this.bossSpawnTimer = rule.bossIntervalSec;
       }
     }
   }
@@ -1706,6 +1801,7 @@ export class ShooterScene {
   private finishRun(rank: ResultRank): void {
     const mapId = this.arenaMap.id;
     const kills = this.kills;
+    const score = this.score;
     const elapsedSec = this.elapsedSec;
     const hp = this.hp;
     const maxHp = this.playerStats.maxHp;
@@ -1714,6 +1810,7 @@ export class ShooterScene {
       mapId,
       rank,
       kills,
+      score,
       elapsedSec,
       hp,
       maxHp,

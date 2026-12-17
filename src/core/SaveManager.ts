@@ -15,18 +15,18 @@ export interface GameSaveData {
   characterId: string;
   level: number;
   xp: number;
+  score: number;
   kills: number;
   elapsedSec: number;
   hp: number;
   ammo: number;
-  waveIndex: number;
   skillPoints: number;
   upgrades: MiyoUpgradeLevels;
   savedAt: string;
 }
 
 const SAVE_STORAGE_KEY = 'mimimimi2.saveData';
-const CURRENT_SAVE_VERSION = 4;
+const CURRENT_SAVE_VERSION = 5;
 
 export class SaveManager {
   hasSaveData(): boolean {
@@ -55,8 +55,12 @@ export class SaveManager {
         inProgress: Boolean(parsed.inProgress),
         mapId: MAP_ID_CROSSROAD_SHOPPING_DISTRICT,
         characterId: parsed.characterId,
-        level: Math.max(1, Math.floor(parsed.level)),
+        level: Math.max(0, Math.floor(parsed.level)),
         xp: Math.max(0, Math.floor(parsed.xp)),
+        score:
+          typeof parsed.score === 'number' && Number.isFinite(parsed.score)
+            ? Math.max(0, Math.floor(parsed.score))
+            : 0,
         kills:
           typeof parsed.kills === 'number' && Number.isFinite(parsed.kills)
             ? Math.max(0, Math.floor(parsed.kills))
@@ -73,10 +77,6 @@ export class SaveManager {
           typeof parsed.ammo === 'number' && Number.isFinite(parsed.ammo)
             ? Math.max(0, Math.floor(parsed.ammo))
             : 5,
-        waveIndex:
-          typeof parsed.waveIndex === 'number' && Number.isFinite(parsed.waveIndex)
-            ? Math.max(0, Math.floor(parsed.waveIndex))
-            : 0,
         skillPoints:
           typeof parsed.skillPoints === 'number' && Number.isFinite(parsed.skillPoints)
             ? Math.max(0, Math.floor(parsed.skillPoints))
@@ -93,6 +93,7 @@ export class SaveManager {
     const record: GameSaveData = {
       version: CURRENT_SAVE_VERSION,
       ...data,
+      level: Math.max(0, Math.floor(data.level)),
       upgrades: sanitizeUpgradeLevels(data.upgrades),
       savedAt: new Date().toISOString(),
     };
@@ -109,13 +110,13 @@ export class SaveManager {
       inProgress: true,
       mapId: MAP_ID_CROSSROAD_SHOPPING_DISTRICT,
       characterId: 'miyo',
-      level: 1,
+      level: 0,
       xp: 0,
+      score: 0,
       kills: 0,
       elapsedSec: 0,
       hp: 100,
       ammo: 5,
-      waveIndex: 0,
       skillPoints: 0,
       upgrades: createDefaultUpgradeLevels(),
     };

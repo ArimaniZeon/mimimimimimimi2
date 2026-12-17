@@ -4,6 +4,11 @@ Version format: **`Ver.X-Y-Z`** (`X` = Major update, `Y` = Minor feature update,
 
 ---
 
+## Ver.2-2-0 (2026-12-17) — Minor Update (9-Tier Endless Level-Driven Survival)
+- **Level-Up Rebalance (+1 SP & Full HP Restore)**: Reduced Skill Points per level-up from `5` to `1`, and leveling up now restores Miyo's HP to 100% (including any Max HP newly added in the level-up upgrade modal).
+- **9-Tier Enemy Strength Table**: Subdivided enemies into `Weak1 (10)`, `Weak2 (20)`, `Weak3 (30)`, `Elite1 (60)`, `Elite2 (80)`, `Elite3 (100)`, `Boss1 (300)`, `Boss2 (400)`, and `Boss3 (500)` with matching EXP & Score rewards, escalating HP/combat power, and distinct ground rank rings.
+- **Endless Level-Driven Spawner (No Waves, 20/5/1 Caps)**: Removed wave banners and wave limits. Starting from `LV. 0` (`Weak1` only), `LV. 1` spawns `1 Weak2` per `2 Weak1`, `LV. 2` spawns `1 Weak3` per `4 Weak1 + 2 Weak2`, `LV. 3` adds `Elite1`, and difficulty scales endlessly upward (with simultaneous caps strictly limited to **20 Weak**, **5 Elite**, and **1 Boss** for smooth mobile performance).
+
 ## Ver.2-1-0 (2026-12-17) — Minor Update (Crossroad Shopping District & Level/EXP System)
 - **New 500×500 Reusable Map Asset — 「十字商店街」 (`crossroad_shopping_district`)**: Built an expansive 500×500-unit urban shopping district centered on a four-way zebra crosswalk intersection with straight N/S/E/W avenues, rows of Japanese shops/awnings/lanterns/signs (`THREE.InstancedMesh`), traversable narrow alleys weaving through all four city quadrants, and an O(1) `SpatialObstacleGrid` registered in `MapRegistry.ts` for reuse across future modes.
 - **Level & EXP System (Score Removed)**: Removed Score completely; top-right HUD now displays Miyo's **Level & EXP progress bar**. Weak enemies (`Trinity Mob`, `20 XP`) yield low EXP while strong bosses (`Sunaookami Shiroko`, `120 XP`) yield high EXP via an extensible `EnemyTier` profile system.

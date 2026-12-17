@@ -14,17 +14,29 @@ export type MiyoUpgradeLevels = Record<UpgradeStatKey, number>;
 export type EnemyArchetypeId = 'trinity_mob' | 'shiroko';
 
 /**
- * Extensible enemy strength tier definition.
- * Weak enemies yield low EXP; elite/boss enemies yield significantly higher EXP.
+ * Broad enemy category used to enforce simultaneous field population caps:
+ * - weak:  max 20 simultaneous
+ * - elite: max 5 simultaneous
+ * - boss:  max 1 simultaneous
  */
-export type EnemyTier = 'weak' | 'elite' | 'boss';
+export type EnemyCategory = 'weak' | 'elite' | 'boss';
 
-export interface EnemyProfile {
-  id: EnemyArchetypeId;
-  tier: EnemyTier;
-  xpReward: number;
-  stats: CombatantStats;
-}
+/**
+ * 9-tier enemy strength classification:
+ * - Weak1 (10), Weak2 (20), Weak3 (30)
+ * - Elite1 (60), Elite2 (80), Elite3 (100)
+ * - Boss1 (300), Boss2 (400), Boss3 (500)
+ */
+export type EnemyStrengthTier =
+  | 'Weak1'
+  | 'Weak2'
+  | 'Weak3'
+  | 'Elite1'
+  | 'Elite2'
+  | 'Elite3'
+  | 'Boss1'
+  | 'Boss2'
+  | 'Boss3';
 
 export interface CombatantStats {
   maxHp: number;
@@ -36,6 +48,18 @@ export interface CombatantStats {
   defense: number; // percentage 0..100 (chance to halve incoming damage)
   maxAmmo: number;
   maxRange: number; // world units
+}
+
+export interface EnemyTierProfile {
+  tier: EnemyStrengthTier;
+  category: EnemyCategory;
+  archetypeId: EnemyArchetypeId;
+  xpReward: number;
+  scoreReward: number;
+  visualScale: number;
+  /** Optional ground rank ring color (hex) so Elite & Boss units stand out clearly */
+  ringColorHex: number | null;
+  stats: CombatantStats;
 }
 
 export interface UpgradeStatSpec {
@@ -91,18 +115,126 @@ export const SHIROKO_ENEMY_STATS: CombatantStats = {
   maxRange: 20,
 };
 
-export const ENEMY_PROFILES_BY_ID: Record<EnemyArchetypeId, EnemyProfile> = {
-  trinity_mob: {
-    id: 'trinity_mob',
-    tier: 'weak',
-    xpReward: 20,
-    stats: TRINITY_MOB_ENEMY_STATS,
+export const ENEMY_TIER_PROFILES: Record<EnemyStrengthTier, EnemyTierProfile> = {
+  Weak1: {
+    tier: 'Weak1',
+    category: 'weak',
+    archetypeId: 'trinity_mob',
+    xpReward: 10,
+    scoreReward: 10,
+    visualScale: 1.0,
+    ringColorHex: null,
+    stats: { ...TRINITY_MOB_ENEMY_STATS, maxHp: 10, attack: 16 },
   },
-  shiroko: {
-    id: 'shiroko',
-    tier: 'boss',
-    xpReward: 120,
-    stats: SHIROKO_ENEMY_STATS,
+  Weak2: {
+    tier: 'Weak2',
+    category: 'weak',
+    archetypeId: 'trinity_mob',
+    xpReward: 20,
+    scoreReward: 20,
+    visualScale: 1.04,
+    ringColorHex: 0x7be0ff,
+    stats: { ...TRINITY_MOB_ENEMY_STATS, maxHp: 25, attack: 20, evasion: 12, defense: 8 },
+  },
+  Weak3: {
+    tier: 'Weak3',
+    category: 'weak',
+    archetypeId: 'trinity_mob',
+    xpReward: 30,
+    scoreReward: 30,
+    visualScale: 1.08,
+    ringColorHex: 0x67ffb8,
+    stats: { ...TRINITY_MOB_ENEMY_STATS, maxHp: 45, attack: 24, evasion: 15, defense: 12, maxRange: 22 },
+  },
+  Elite1: {
+    tier: 'Elite1',
+    category: 'elite',
+    archetypeId: 'trinity_mob',
+    xpReward: 60,
+    scoreReward: 60,
+    visualScale: 1.15,
+    ringColorHex: 0xffc845,
+    stats: {
+      maxHp: 90,
+      attack: 26,
+      critRate: 12,
+      critDamage: 150,
+      speed: 1.05,
+      evasion: 20,
+      defense: 15,
+      maxAmmo: 30,
+      maxRange: 22,
+    },
+  },
+  Elite2: {
+    tier: 'Elite2',
+    category: 'elite',
+    archetypeId: 'trinity_mob',
+    xpReward: 80,
+    scoreReward: 80,
+    visualScale: 1.2,
+    ringColorHex: 0xff8c42,
+    stats: {
+      maxHp: 150,
+      attack: 30,
+      critRate: 15,
+      critDamage: 175,
+      speed: 1.1,
+      evasion: 24,
+      defense: 20,
+      maxAmmo: 30,
+      maxRange: 24,
+    },
+  },
+  Elite3: {
+    tier: 'Elite3',
+    category: 'elite',
+    archetypeId: 'trinity_mob',
+    xpReward: 100,
+    scoreReward: 100,
+    visualScale: 1.25,
+    ringColorHex: 0xc86bff,
+    stats: {
+      maxHp: 220,
+      attack: 34,
+      critRate: 18,
+      critDamage: 200,
+      speed: 1.15,
+      evasion: 28,
+      defense: 24,
+      maxAmmo: 30,
+      maxRange: 25,
+    },
+  },
+  Boss1: {
+    tier: 'Boss1',
+    category: 'boss',
+    archetypeId: 'shiroko',
+    xpReward: 300,
+    scoreReward: 300,
+    visualScale: 1.1,
+    ringColorHex: 0xff3b6b,
+    stats: { ...SHIROKO_ENEMY_STATS, maxHp: 320, attack: 26, evasion: 35, defense: 20, maxRange: 22 },
+  },
+  Boss2: {
+    tier: 'Boss2',
+    category: 'boss',
+    archetypeId: 'shiroko',
+    xpReward: 400,
+    scoreReward: 400,
+    visualScale: 1.18,
+    ringColorHex: 0xff2244,
+    stats: { ...SHIROKO_ENEMY_STATS, maxHp: 520, attack: 32, critRate: 25, critDamage: 220, evasion: 38, defense: 25, maxRange: 24 },
+  },
+  Boss3: {
+    tier: 'Boss3',
+    category: 'boss',
+    archetypeId: 'shiroko',
+    xpReward: 500,
+    scoreReward: 500,
+    visualScale: 1.26,
+    ringColorHex: 0xff00aa,
+    stats: { ...SHIROKO_ENEMY_STATS, maxHp: 800, attack: 38, critRate: 30, critDamage: 250, evasion: 42, defense: 30, maxRange: 26 },
   },
 };
 
@@ -111,17 +243,57 @@ export const ENEMY_STATS_BY_ID: Record<EnemyArchetypeId, CombatantStats> = {
   shiroko: SHIROKO_ENEMY_STATS,
 };
 
-/** Skill points awarded every time Miyo levels up */
-export const LEVEL_UP_SKILL_POINTS = 5;
+/**
+ * Simultaneous battlefield population caps (for mobile & web performance).
+ */
+export const MAX_CONCURRENT_ENEMIES: Record<EnemyCategory, number> = {
+  weak: 20,
+  elite: 5,
+  boss: 1,
+};
+
+/** Skill points awarded every time Miyo levels up (+1 SP per level) */
+export const LEVEL_UP_SKILL_POINTS = 1;
 
 /**
- * EXP required to advance from `level` to `level + 1`.
- * Brisk Survivor curve so early weak kills quickly trigger the first level-up,
- * while stronger bosses grant huge EXP surges.
+ * Computes scaled enemy HP, XP, and Score for endless scaling when player exceeds LV 8.
+ * Below LV 9, uses the exact base tier profile values.
+ */
+export function resolveEnemyTierRuntime(
+  tier: EnemyStrengthTier,
+  playerLevel: number,
+): { stats: CombatantStats; xpReward: number; scoreReward: number } {
+  const base = ENEMY_TIER_PROFILES[tier];
+  const overflowLevels = Math.max(0, Math.floor(playerLevel) - 8);
+  if (overflowLevels === 0) {
+    return {
+      stats: { ...base.stats },
+      xpReward: base.xpReward,
+      scoreReward: base.scoreReward,
+    };
+  }
+
+  const hpScale = 1 + overflowLevels * 0.18;
+  const rewardScale = 1 + overflowLevels * 0.12;
+  return {
+    stats: {
+      ...base.stats,
+      maxHp: Math.round(base.stats.maxHp * hpScale),
+      attack: Math.round(base.stats.attack * (1 + overflowLevels * 0.06)),
+    },
+    xpReward: Math.round((base.xpReward * rewardScale) / 5) * 5,
+    scoreReward: Math.round((base.scoreReward * rewardScale) / 5) * 5,
+  };
+}
+
+/**
+ * EXP required to advance from `level` (starting at LV 0) to `level + 1`.
+ * Clean multiples of 10 aligned with the 9-tier EXP table (10..500).
  */
 export function getXpRequiredForLevel(level: number): number {
-  const lv = Math.max(1, Math.floor(level));
-  return Math.round(40 + (lv - 1) * 30 + Math.pow(lv - 1, 1.35) * 10);
+  const lv = Math.max(0, Math.floor(level));
+  const raw = 30 + lv * 25 + Math.pow(lv, 1.7) * 18;
+  return Math.max(30, Math.round(raw / 10) * 10);
 }
 
 export function createDefaultUpgradeLevels(): MiyoUpgradeLevels {

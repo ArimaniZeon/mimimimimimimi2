@@ -100,13 +100,13 @@ async function bootstrap(): Promise<void> {
   const statsViewList = document.getElementById('stats-view-list')!;
   const btnStatsViewClose = document.getElementById('btn-stats-view-close') as HTMLButtonElement;
 
-  // Result Overlay Elements (Survivor Single Run — No Upgrade Button, No Score)
+  // Result Overlay Elements (Endless Survivor Run — No Upgrade Button)
   const resultOverlay = document.getElementById('result-overlay')!;
   const resultTitle = document.getElementById('result-title')!;
   const resultLevel = document.getElementById('result-level')!;
+  const resultScore = document.getElementById('result-score')!;
   const resultKills = document.getElementById('result-kills')!;
   const resultTime = document.getElementById('result-time')!;
-  const resultHp = document.getElementById('result-hp')!;
   const btnResultRetry = document.getElementById('btn-result-retry') as HTMLButtonElement;
   const btnResultTitle = document.getElementById('btn-result-title')!;
 
@@ -156,8 +156,8 @@ async function bootstrap(): Promise<void> {
   const audio = new AudioManager();
   audio.applySettings(settingsManager.getSettings());
 
-  // Active Survivor Run Progression State
-  let level = 1;
+  // Active Endless Survivor Run Progression State (Starts at LV 0)
+  let level = 0;
   let xp = 0;
   let skillPoints = 0;
   let upgrades: MiyoUpgradeLevels = createDefaultUpgradeLevels();
@@ -298,9 +298,9 @@ async function bootstrap(): Promise<void> {
     resultTitle.classList.toggle('rank-mediocre', summary.rank === 'mediocre');
     resultTitle.classList.toggle('rank-defeat', summary.rank === 'defeat');
     resultLevel.textContent = `Lv. ${level}`;
+    resultScore.textContent = String(summary.score);
     resultKills.textContent = String(summary.kills);
     resultTime.textContent = formatDurationMMSS(summary.elapsedSec);
-    resultHp.textContent = `${summary.hp} / ${summary.maxHp}`;
   };
 
   const persistActiveRun = () => {
@@ -312,11 +312,11 @@ async function bootstrap(): Promise<void> {
       characterId: MIYO_CHARACTER_ID,
       level,
       xp,
+      score: snap.score,
       kills: snap.kills,
       elapsedSec: snap.elapsedSec,
       hp: snap.hp,
       ammo: snap.ammo,
-      waveIndex: snap.waveIndex,
       skillPoints,
       upgrades,
     });
@@ -458,7 +458,7 @@ async function bootstrap(): Promise<void> {
       playerHpFill.style.width = `${pct.toFixed(1)}%`;
       hudStatusTrigger.classList.toggle('is-low', hp <= maxHp * 0.35);
     },
-    onEnemyKilled: (_enemyId, xpReward) => {
+    onEnemyKilled: (_tier, xpReward) => {
       xp += xpReward;
       let levelsGained = 0;
       while (xp >= getXpRequiredForLevel(level)) {
@@ -470,6 +470,8 @@ async function bootstrap(): Promise<void> {
       renderLevelHud();
 
       if (levelsGained > 0) {
+        scene.setPlayerLevel(level);
+        scene.healToFull();
         triggerLevelUpUpgradeModal(levelsGained);
       }
     },
@@ -478,14 +480,6 @@ async function bootstrap(): Promise<void> {
     },
     onEnemyShotFired: () => {
       audio.playEnemyShot();
-    },
-    onWaveStart: (waveNumber, totalWaves, bannerKey) => {
-      if (waveNumber > 1) {
-        persistActiveRun();
-      }
-      if (bannerKey) {
-        showToast(i18n.t(bannerKey, { wave: waveNumber, total: totalWaves }), 2600);
-      }
     },
     onCombatFeedback: (event) => {
       showCombatFeedback(event);
@@ -585,10 +579,13 @@ async function bootstrap(): Promise<void> {
     }).catch(() => {});
   }
 
-  // 6. Screen Transition Helpers (Title <-> Single-Map Survivor Gameplay <-> Result)
+  // 6. Screen Transition Helpers (Title <-> Endless Crossroad Survivor <-> Result)
   const launchSurvivorRun = (initialSnap?: Partial<ShooterStateSnapshot>) => {
     scene.setPlayerStats(computeMiyoStats(upgrades));
-    scene.startSurvivorRun(CROSSROAD_SURVIVOR_RUN, initialSnap);
+    scene.startSurvivorRun(CROSSROAD_SURVIVOR_RUN, {
+      ...initialSnap,
+      level,
+    });
     renderLevelHud();
 
     orientation.tryLockWebLandscape();
@@ -613,7 +610,7 @@ async function bootstrap(): Promise<void> {
   };
 
   const startFreshRun = () => {
-    level = 1;
+    level = 0;
     xp = 0;
     skillPoints = 0;
     upgrades = createDefaultUpgradeLevels();
@@ -695,7 +692,7 @@ async function bootstrap(): Promise<void> {
   btnClearSave.addEventListener('click', () => {
     audio.playUiClick();
     saveManager.clear();
-    level = 1;
+    level = 0;
     xp = 0;
     skillPoints = 0;
     upgrades = createDefaultUpgradeLevels();
@@ -752,10 +749,10 @@ async function bootstrap(): Promise<void> {
     upgrades = saved.upgrades;
     launchSurvivorRun({
       kills: saved.kills,
+      score: saved.score,
       elapsedSec: saved.elapsedSec,
       hp: saved.hp,
       ammo: saved.ammo,
-      waveIndex: saved.waveIndex,
     });
     showToast(i18n.t('system:status.gameResumed', { level: saved.level }), 1800);
   });
@@ -826,6 +823,8 @@ async function bootstrap(): Promise<void> {
     skillPoints = draftSkillPoints;
     upgrades = { ...draftUpgrades };
     scene.setPlayerStats(computeMiyoStats(upgrades));
+    // Ensure HP stays 100% full even if the player just upgraded Max HP on level-up!
+    scene.healToFull();
     persistActiveRun();
 
     confirmUpgradeOverlay.classList.add('hidden');

@@ -116,14 +116,14 @@
         </div>
       </button>
 
-      <!-- Top-Right Level & EXP Progress Bar (Score Removed) -->
+      <!-- Top-Right Level & EXP Progress Bar (Starts at LV. 0) -->
       <div id="hud-level-box" class="hud-level-card hidden" aria-label="Level and Experience">
         <div class="level-hud-header">
           <span class="level-hud-badge">
             <span data-i18n="ui:hud.level">LV.</span>
-            <strong id="stat-level">1</strong>
+            <strong id="stat-level">0</strong>
           </span>
-          <span id="stat-xp-text" class="level-hud-xp-text">0 / 40</span>
+          <span id="stat-xp-text" class="level-hud-xp-text">0 / 30</span>
         </div>
         <div class="level-xp-track">
           <div id="hud-xp-fill" class="level-xp-fill" style="width: 0%"></div>
@@ -216,7 +216,11 @@
           <div class="result-metrics">
             <div class="result-row">
               <span data-i18n="ui:result.levelLabel">Final Level</span>
-              <strong id="result-level">Lv. 1</strong>
+              <strong id="result-level">Lv. 0</strong>
+            </div>
+            <div class="result-row">
+              <span data-i18n="ui:result.scoreLabel">Final Score</span>
+              <strong id="result-score">0</strong>
             </div>
             <div class="result-row">
               <span data-i18n="ui:result.killsLabel">Enemies Defeated</span>
@@ -225,10 +229,6 @@
             <div class="result-row">
               <span data-i18n="ui:result.timeLabel">Survival Time</span>
               <strong id="result-time">00:00</strong>
-            </div>
-            <div class="result-row">
-              <span data-i18n="ui:result.hpLabel">Remaining HP</span>
-              <strong id="result-hp">100 / 100</strong>
             </div>
           </div>
           <div class="result-actions">
@@ -488,7 +488,7 @@
           <!-- Game Version Footer at the Very Bottom of About Modal -->
           <footer class="about-version-footer">
             <span data-i18n="ui:about.versionLabel">Version</span>
-            <strong id="about-version-number">Ver.2-1-0</strong>
+            <strong id="about-version-number">Ver.2-2-0</strong>
           </footer>
         </div>
       </section>
