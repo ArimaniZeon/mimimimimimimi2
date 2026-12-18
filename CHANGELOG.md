@@ -4,6 +4,10 @@ Version format: **`Ver.X-Y-Z`** (`X` = Major update, `Y` = Minor feature update,
 
 ---
 
+## Ver.2-4-3 (2026-12-18) — Slower Weak1 Spawn Cadence & Temporarily Hide Sensei NPC
+- **Slowed Weak1 Enemy Spawn Interval**: Adjusted `CASCADE_SPAWN_CONFIG.weak1IntervalSec` from `2.0s` to `3.0s` so enemy waves pace more comfortably.
+- **Temporarily Hid Sensei NPC From Battlefield**: Added `ENABLE_SENSEI_IN_BATTLE = false` in `ShooterScene` to keep the `SenseiNpc` module preserved while not deploying Sensei onto the battlefield for now.
+
 ## Ver.2-4-2 (2026-12-18) — Android OTA Update Download Fix
 - **Fixed Android In-App OTA Download Failure (`Checksum required`)**: `@capgo/capacitor-updater` v7.54+ strictly requires a lowercase SHA-256 hex `checksum` when downloading single-ZIP OTA bundles and rejects requests before making any network call if omitted. Updated `scripts/generate-update-manifest.mjs` to compute and publish the SHA-256 `checksum` of `web-bundle.zip` inside `update-manifest.json`, and updated `src/core/AppUpdater.ts` to validate and pass `checksum` to `CapacitorUpdater.download(...)`.
 - **Disabled PWA Service Worker Inside Native Android WebView & Improved Update Error Diagnostics**: Prevented `sw.js` from registering (and cleaned up any legacy SW) inside Capacitor Android so OTA bundle reloads never hit stale SW caches, and surfaced concise native error messages when an update fails.

@@ -170,8 +170,10 @@ export class ShooterScene {
   private activeCharacter: LoadedCharacter | null = null;
   private targetLockRing: THREE.Mesh;
   private senseiNpc: SenseiNpc;
+  // Temporarily hide Sensei NPC from the battlefield while keeping SenseiNpc intact for future use
+  private static readonly ENABLE_SENSEI_IN_BATTLE = false;
 
-  // Cascade Endless Enemy Spawner (1 Weak1/sec -> 4 Weak1 = 1 Weak2 -> 4 Weak2 = 1 Weak3 -> 4 Weak3 = 1 random Elite)
+  // Cascade Endless Enemy Spawner (1 Weak1/3s -> 4 Weak1 = 1 Weak2 -> 4 Weak2 = 1 Weak3 -> 4 Weak3 = 1 random Elite)
   // Concurrent Field Caps: max 20 Weak / 5 Elite / 1 Boss
   private activePlayerCanonicalName = getActiveStudent('miyo').canonicalName;
   private playerLevel = 0;
@@ -475,6 +477,10 @@ export class ShooterScene {
   }
 
   private spawnSenseiForRun(originX: number, originZ: number): void {
+    if (!ShooterScene.ENABLE_SENSEI_IN_BATTLE) {
+      this.senseiNpc.setVisible(false);
+      return;
+    }
     const candidates = [
       { x: originX + 3.4, z: originZ - 5.2 },
       { x: originX - 3.4, z: originZ - 5.2 },
@@ -1155,8 +1161,10 @@ export class ShooterScene {
     const move = this.getCombinedMoveVector();
     const isMovingInput = move.mag > 0.1;
 
-    // 1. Update Sensei NPC, Wave Director, All Active Enemies & Enemy Projectiles
-    this.senseiNpc.update(dt, this.arenaMap);
+    // 1. Update Sensei NPC (when enabled), Wave Director, All Active Enemies & Enemy Projectiles
+    if (ShooterScene.ENABLE_SENSEI_IN_BATTLE) {
+      this.senseiNpc.update(dt, this.arenaMap);
+    }
     this.updateWaveAndEnemies(dt);
     this.updateEnemyBolts(dt);
 
@@ -1571,7 +1579,7 @@ export class ShooterScene {
     // Flush any queued higher-tier cascade spawns (Elite -> Weak3 -> Weak2) first when slots are free
     this.flushPendingCascadeSpawns(counts);
 
-    // Weak1: 1 random Weak1 every 2.0s; every 4 Weak1 -> +1 Weak2 -> every 4 Weak2 -> +1 Weak3 -> every 4 Weak3 -> +1 random Elite
+    // Weak1: 1 random Weak1 every 3.0s; every 4 Weak1 -> +1 Weak2 -> every 4 Weak2 -> +1 Weak3 -> every 4 Weak3 -> +1 random Elite
     if (
       counts.weak < MAX_CONCURRENT_ENEMIES.weak &&
       this.pendingWeak2Spawns === 0 &&

@@ -30,13 +30,13 @@ export const CROSSROAD_SURVIVOR_RUN: SurvivorRunDefinition = {
 
 /**
  * Cascade Endless Enemy Spawning Rules:
- * - Weak1: 1 random Weak1 spawns every 2.0s
+ * - Weak1: 1 random Weak1 spawns every 3.0s
  * - Every 4 Weak1 spawned -> +1 random Weak2
  * - Every 4 Weak2 spawned -> +1 random Weak3
  * - Every 4 Weak3 spawned -> +1 random Elite (across Elite1..Elite3, excluding active Student)
  */
 export const CASCADE_SPAWN_CONFIG: CascadeSpawnConfig = {
-  weak1IntervalSec: 2.0,
+  weak1IntervalSec: 3.0,
   weak1PerWeak2: 4,
   weak2PerWeak3: 4,
   weak3PerElite: 4,

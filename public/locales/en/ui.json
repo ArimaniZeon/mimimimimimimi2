@@ -174,6 +174,7 @@
     }
   },
   "changelog": {
+    "v2_4_3": "Slowed Weak1 enemy spawn interval from 2s to 3s; kept the Sensei NPC module intact while temporarily hiding Sensei from the battlefield.",
     "v2_4_2": "Fixed Android in-app OTA update download failure by generating and passing the required SHA-256 checksum for web-bundle.zip, disabling PWA Service Worker registration inside the native Android WebView to prevent stale caches after OTA reloads, and showing concise error details if an update fails.",
     "v2_4_1": "Removed top/bottom pink system bars in mobile landscape and enabled true fullscreen edge-to-edge 3D viewport while keeping left/right controls clear of the front camera cutout; cleaned up the Shots per Attack description; adjusted Weak1 enemy spawn interval from 1s to 2s.",
     "v2_4_0": "Added 7 new mob enemies from Characters.md (Weak1 JTF Mob; Weak2 Genbu Store Mob AR/MG & Genryumon Mob HG/AR; Weak3 Genbu Store Mob SG & Genryumon Mob MG) while ignoring the character traits section; fixed Pause View Stats modal z-index so it always appears on top of the pause overlay; updated spawning to a 1s cascade (1 random Weak1/sec -> every 4 Weak1 adds 1 Weak2 -> every 4 Weak2 adds 1 Weak3 -> every 4 Weak3 adds 1 random Elite).",
