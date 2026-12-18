@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -50,8 +51,17 @@ for (const locale of ['zh-TW', 'en']) {
 
 const bundleZipPath = getArg('--bundle-zip=');
 let sizeBytes = null;
-if (bundleZipPath && fs.existsSync(bundleZipPath)) {
-  sizeBytes = fs.statSync(bundleZipPath).size;
+let checksum = '';
+if (bundleZipPath) {
+  if (!fs.existsSync(bundleZipPath)) {
+    console.error(`[generate-update-manifest] Bundle zip not found: "${bundleZipPath}"`);
+    process.exit(1);
+  }
+  const bundleBuffer = fs.readFileSync(bundleZipPath);
+  sizeBytes = bundleBuffer.length;
+  // @capgo/capacitor-updater v7.54+ strictly requires a lowercase 64-char SHA-256 hex checksum
+  // for single-ZIP OTA downloads and compares with case-sensitive equals().
+  checksum = crypto.createHash('sha256').update(bundleBuffer).digest('hex').toLowerCase();
 }
 
 const manifest = {
@@ -59,6 +69,7 @@ const manifest = {
   displayVersion,
   versionCode,
   bundleUrl: `${PAGES_BASE_URL}/web-bundle.zip?v=${encodeURIComponent(version)}`,
+  checksum,
   sizeBytes,
   notes,
   publishedAt: new Date().toISOString(),
@@ -69,5 +80,5 @@ fs.mkdirSync(path.dirname(outPath), { recursive: true });
 fs.writeFileSync(outPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
 
 console.log(
-  `[generate-update-manifest] Wrote ${outPath} (${displayVersion}, versionCode=${versionCode}, sizeBytes=${sizeBytes ?? 'n/a'})`,
+  `[generate-update-manifest] Wrote ${outPath} (${displayVersion}, versionCode=${versionCode}, sizeBytes=${sizeBytes ?? 'n/a'}, sha256=${checksum ? `${checksum.slice(0, 12)}...` : 'none'})`,
 );

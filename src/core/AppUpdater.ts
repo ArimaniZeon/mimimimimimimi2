@@ -11,6 +11,7 @@ export interface AvailableUpdate {
   displayVersion: string;
   currentDisplayVersion: string;
   bundleUrl: string;
+  checksum: string;
   sizeBytes: number | null;
   notes: string;
 }
@@ -19,9 +20,12 @@ interface RemoteManifestPayload {
   version?: string;
   displayVersion?: string;
   bundleUrl?: string;
+  checksum?: string;
   sizeBytes?: number;
   notes?: string;
 }
+
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 
 export function parseSemver(raw: string): [number, number, number] | null {
   const m = raw.trim().match(/(\d+)[.-](\d+)[.-](\d+)/);
@@ -108,7 +112,7 @@ export class AppUpdater {
     const data = await fetchJsonWithTimeout<RemoteManifestPayload>(
       `${PAGES_MANIFEST_URL}?t=${Date.now()}`,
     );
-    if (!data?.version || !data.bundleUrl) {
+    if (!data?.version || !data.bundleUrl || !data.checksum) {
       return null;
     }
 
@@ -122,11 +126,17 @@ export class AppUpdater {
       return null;
     }
 
+    const checksum = data.checksum.trim().toLowerCase();
+    if (!SHA256_HEX_RE.test(checksum)) {
+      return null;
+    }
+
     return {
       version,
       displayVersion: data.displayVersion || formatDisplayVersion(version),
       currentDisplayVersion: GAME_VERSION,
       bundleUrl: data.bundleUrl,
+      checksum,
       sizeBytes: typeof data.sizeBytes === 'number' ? data.sizeBytes : null,
       notes: (data.notes ?? '').trim(),
     };
@@ -154,6 +164,7 @@ export class AppUpdater {
       const bundle = await CapacitorUpdater.download({
         url: update.bundleUrl,
         version: update.version,
+        checksum: update.checksum,
       });
 
       onProgress?.(100);

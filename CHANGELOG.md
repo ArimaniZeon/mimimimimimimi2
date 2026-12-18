@@ -4,6 +4,10 @@ Version format: **`Ver.X-Y-Z`** (`X` = Major update, `Y` = Minor feature update,
 
 ---
 
+## Ver.2-4-2 (2026-12-18) — Android OTA Update Download Fix
+- **Fixed Android In-App OTA Download Failure (`Checksum required`)**: `@capgo/capacitor-updater` v7.54+ strictly requires a lowercase SHA-256 hex `checksum` when downloading single-ZIP OTA bundles and rejects requests before making any network call if omitted. Updated `scripts/generate-update-manifest.mjs` to compute and publish the SHA-256 `checksum` of `web-bundle.zip` inside `update-manifest.json`, and updated `src/core/AppUpdater.ts` to validate and pass `checksum` to `CapacitorUpdater.download(...)`.
+- **Disabled PWA Service Worker Inside Native Android WebView & Improved Update Error Diagnostics**: Prevented `sw.js` from registering (and cleaned up any legacy SW) inside Capacitor Android so OTA bundle reloads never hit stale SW caches, and surfaced concise native error messages when an update fails.
+
 ## Ver.2-4-1 (2026-12-18) — Fullscreen Landscape UI, Obstacle LOS Firing & Sensei NPC
 - **True Fullscreen Landscape UI (Removed Top/Bottom Pink Bars)**: Replaced the pink `#f9a3c1` theme color with `#0e1729`, switched PWA manifest display mode to `fullscreen` with Web Fullscreen API fallback on mobile gestures, disabled Capacitor Android 15 edge-to-edge margin shrinking (`adjustMarginsForEdgeToEdge: 'disable'`), and configured native Android immersive fullscreen + `displayCutout` (`shortEdges`/`always`) with dynamic left/right safe cutout offsets so the 3D viewport fills the entire screen while keeping left/right buttons clear of the front camera.
 - **Cleaned Up Stat Description (`每發射擊彈數`)**: Removed internal animation clip name `Normal_Attack_Ing` from `shotsPerAttack` descriptions across all 5 languages.

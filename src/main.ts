@@ -37,22 +37,35 @@ import { VirtualJoystick } from './ui/VirtualJoystick';
 import { AimFirePad } from './ui/AimFirePad';
 
 function registerPwaServiceWorker(): void {
-  if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker
-        .register('./sw.js')
-        .then((reg) => {
-          document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible') {
-              reg.update().catch(() => {});
-            }
-          });
-        })
-        .catch(() => {
-          // Ignore SW registration failure in unsupported environments
-        });
-    });
+  if (!('serviceWorker' in navigator) || window.location.protocol === 'file:') {
+    return;
   }
+
+  // Inside native Capacitor Android WebView, assets are served locally from the APK / OTA bundle.
+  // Never register a PWA Service Worker there (and clean up any legacy one) so OTA reloads
+  // always serve the freshly activated bundle without stale SW cache interference.
+  if (Capacitor.isNativePlatform()) {
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+      .catch(() => {});
+    return;
+  }
+
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register('./sw.js')
+      .then((reg) => {
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            reg.update().catch(() => {});
+          }
+        });
+      })
+      .catch(() => {
+        // Ignore SW registration failure in unsupported environments
+      });
+  });
 }
 
 function formatDurationMMSS(totalSeconds: number): string {
@@ -1149,7 +1162,16 @@ async function bootstrap(): Promise<void> {
       isUpdatingBundle = false;
       btnUpdateLater.disabled = false;
       btnUpdateDownload.disabled = false;
-      updateError.textContent = i18n.t('ui:update.failed');
+      const reason =
+        err instanceof Error
+          ? err.message
+          : typeof err === 'object' && err !== null && 'message' in err
+            ? String((err as { message: unknown }).message)
+            : '';
+      const shortReason = reason.trim().slice(0, 140);
+      updateError.textContent = shortReason
+        ? `${i18n.t('ui:update.failed')} (${shortReason})`
+        : i18n.t('ui:update.failed');
       updateError.classList.remove('hidden');
     }
   });
