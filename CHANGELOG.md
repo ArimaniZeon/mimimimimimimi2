@@ -4,6 +4,13 @@ Version format: **`Ver.X-Y-Z`** (`X` = Major update, `Y` = Minor feature update,
 
 ---
 
+## Ver.2-4-1 (2026-12-18) — Fullscreen Landscape UI, Obstacle LOS Firing & Sensei NPC
+- **True Fullscreen Landscape UI (Removed Top/Bottom Pink Bars)**: Replaced the pink `#f9a3c1` theme color with `#0e1729`, switched PWA manifest display mode to `fullscreen` with Web Fullscreen API fallback on mobile gestures, disabled Capacitor Android 15 edge-to-edge margin shrinking (`adjustMarginsForEdgeToEdge: 'disable'`), and configured native Android immersive fullscreen + `displayCutout` (`shortEdges`/`always`) with dynamic left/right safe cutout offsets so the 3D viewport fills the entire screen while keeping left/right buttons clear of the front camera.
+- **Cleaned Up Stat Description (`每發射擊彈數`)**: Removed internal animation clip name `Normal_Attack_Ing` from `shotsPerAttack` descriptions across all 5 languages.
+- **Smoothed Enemy Spawn Pacing**: Adjusted `Weak1` spawn interval from `1.0s` to `2.0s` in `CASCADE_SPAWN_CONFIG` so enemy crowds are less overwhelming.
+- **Line-of-Sight Obstacle Check for Shooting**: Added dual-height obstacle ray checks (muzzle & low-cover height) so neither the player nor enemies fire when walls, covers, or street obstacles block line of sight — preventing wasted ammo and prompting blocked enemies to flank around obstacles.
+- **Added "Sensei" (老師) Wandering NPC**: Created `SenseiNpc` with zero attack/defense stats, a simple cylinder body + spherical head with a taped paper sheet displaying the Sensei portrait illustration (`public/assets/textures/sensei-portrait.png`), slowly wandering around the shopping district while avoiding obstacles.
+
 ## Ver.2-4-0 (2026-12-17) — Minor Update (7 New Mob Enemies, Cascade Spawner & Pause Stats Layer Fix)
 - **7 New Mob Enemies Added from `Characters.md`**: Bundled and wired `JTF Mob.glb` (`Weak1`), `Genbu Store Mob (AR).glb` / `Genbu Store Mob (MG).glb` / `Genryumon Mob (HG).glb` / `Genryumon Mob (AR).glb` (`Weak2`), and `Genbu Store Mob (SG).glb` / `Genryumon Mob (MG).glb` (`Weak3`) with body-based height normalization, while cleanly ignoring the new `### 角色特性 ###` subsection for now.
 - **Cascade Enemy Spawn Cadence**: Switched endless spawning to a 1-second cascade: 1 random `Weak1` every 1s → every 4 `Weak1` spawns +1 random `Weak2` → every 4 `Weak2` spawns +1 random `Weak3` → every 4 `Weak3` spawns +1 random `Elite` (pooled across `Elite1..3`, excluding the active playable Student).

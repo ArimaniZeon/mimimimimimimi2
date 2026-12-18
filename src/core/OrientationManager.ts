@@ -28,6 +28,9 @@ export class OrientationManager {
     this.applyDomOrientation(this.current);
     window.addEventListener('resize', this.boundHandleResize, { passive: true });
     window.addEventListener('orientationchange', this.boundHandleResize, { passive: true });
+    document.addEventListener('fullscreenchange', this.boundHandleResize, { passive: true });
+    document.addEventListener('webkitfullscreenchange', this.boundHandleResize, { passive: true });
+    window.visualViewport?.addEventListener('resize', this.boundHandleResize, { passive: true });
 
     if (Capacitor.isNativePlatform()) {
       try {
@@ -35,23 +38,71 @@ export class OrientationManager {
         await ScreenOrientation.lock({ orientation: 'landscape' });
         await ScreenOrientation.addListener('screenOrientationChange', () => {
           this.handleResize();
+          void this.hideNativeSystemBars();
         });
       } catch (err) {
         console.warn('[OrientationManager] ScreenOrientation lock unavailable:', err);
       }
 
+      await this.hideNativeSystemBars();
+    }
+  }
+
+  /**
+   * Hides native Android/iOS status bar and ensures WebView expands edge-to-edge under system bars.
+   */
+  async hideNativeSystemBars(): Promise<void> {
+    if (!Capacitor.isNativePlatform()) return;
+    try {
+      await StatusBar.setOverlaysWebView({ overlay: true });
+    } catch {
+      // Ignore if unsupported
+    }
+    try {
+      await StatusBar.hide();
+    } catch {
+      // Ignore if status bar cannot be hidden on this device
+    }
+  }
+
+  /**
+   * Requests true immersive fullscreen on mobile web/PWA (must be called inside a user gesture)
+   * so top status bar & bottom navigation bar do not shrink the landscape viewport.
+   */
+  tryEnterWebFullscreen(): void {
+    if (Capacitor.isNativePlatform()) return;
+    const isCoarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    const isMobileUA = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    if (!isCoarsePointer && !isMobileUA) return;
+
+    const doc = document as Document & { webkitFullscreenElement?: Element | null };
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) return;
+
+    const root = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+    if (typeof root.requestFullscreen === 'function') {
+      root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {
+        // Ignore if browser blocks fullscreen (e.g. iOS Safari)
+      });
+    } else if (typeof root.webkitRequestFullscreen === 'function') {
       try {
-        await StatusBar.hide();
+        const res = root.webkitRequestFullscreen();
+        if (res && typeof res.catch === 'function') {
+          res.catch(() => {});
+        }
       } catch {
-        // Ignore if status bar cannot be hidden on this device
+        // Ignore
       }
     }
   }
 
   /**
-   * Attempts Web Screen Orientation lock to landscape (must be called inside a user gesture on mobile browsers).
+   * Attempts Web Screen Orientation lock to landscape + immersive fullscreen on mobile browsers/PWA.
+   * Must be called inside a user gesture.
    */
   tryLockWebLandscape(): void {
+    this.tryEnterWebFullscreen();
     const orientationApi = window.screen?.orientation as
       | (ScreenOrientation & { lock?: (orientation: string) => Promise<void> })
       | undefined;
@@ -74,6 +125,9 @@ export class OrientationManager {
   destroy(): void {
     window.removeEventListener('resize', this.boundHandleResize);
     window.removeEventListener('orientationchange', this.boundHandleResize);
+    document.removeEventListener('fullscreenchange', this.boundHandleResize);
+    document.removeEventListener('webkitfullscreenchange', this.boundHandleResize);
+    window.visualViewport?.removeEventListener('resize', this.boundHandleResize);
     this.listeners.clear();
   }
 
@@ -84,6 +138,17 @@ export class OrientationManager {
     for (const listener of this.listeners) {
       listener(next);
     }
+    // Re-check once on next animation frame in case fullscreen/orientation insets settle asynchronously
+    window.requestAnimationFrame(() => {
+      const settled = this.measure();
+      if (settled.width !== this.current.width || settled.height !== this.current.height) {
+        this.current = settled;
+        this.applyDomOrientation(settled);
+        for (const listener of this.listeners) {
+          listener(settled);
+        }
+      }
+    });
   }
 
   private measure(): ViewportMetrics {

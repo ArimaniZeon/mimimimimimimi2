@@ -4,10 +4,11 @@
   "description": "3D Tactical Character Shooter featuring Sakurai Miyo vs Sunaookami Shiroko.",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
   "orientation": "landscape",
   "background_color": "#0e1729",
-  "theme_color": "#f9a3c1",
+  "theme_color": "#0e1729",
   "icons": [
     {
       "src": "./icons/icon-192.png",

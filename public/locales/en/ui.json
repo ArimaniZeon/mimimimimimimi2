@@ -128,7 +128,7 @@
       },
       "shotsPerAttack": {
         "name": "Shots per Attack",
-        "desc": "Bullets fired per Normal_Attack_Ing before ending the shot"
+        "desc": "Bullets fired consecutively per shot"
       }
     },
     "healTitle": "Restore Full HP",
@@ -174,6 +174,7 @@
     }
   },
   "changelog": {
+    "v2_4_1": "Removed top/bottom pink system bars in mobile landscape and enabled true fullscreen edge-to-edge 3D viewport while keeping left/right controls clear of the front camera cutout; cleaned up the Shots per Attack description; adjusted Weak1 enemy spawn interval from 1s to 2s.",
     "v2_4_0": "Added 7 new mob enemies from Characters.md (Weak1 JTF Mob; Weak2 Genbu Store Mob AR/MG & Genryumon Mob HG/AR; Weak3 Genbu Store Mob SG & Genryumon Mob MG) while ignoring the character traits section; fixed Pause View Stats modal z-index so it always appears on top of the pause overlay; updated spawning to a 1s cascade (1 random Weak1/sec -> every 4 Weak1 adds 1 Weak2 -> every 4 Weak2 adds 1 Weak3 -> every 4 Weak3 adds 1 random Elite).",
     "v2_3_0": "Unified all playable Students and Weak/Elite/Boss enemies via BlueArchiveModels/Characters.md (excluding duplicates of the active Student); updated crit damage to Base + Attack × Crit DMG%, added Shots per Attack (shotsPerAttack) multi-shot bursts in Normal_Attack_Ing, redesigned Level-Up panel with top Heal HP (1 SP) and Character/Weapon stat sections, and disabled auto-reload for tactical manual reloading.",
     "v2_2_2": "Rebalanced enemy HP to scale gently in 5-level brackets: first 5 levels (LV 0-4) keep 1.0x base settings, and every 5 levels thereafter increases HP by only +0.1x (1.1x at LV 5-9, 1.2x at LV 10-14, etc.).",

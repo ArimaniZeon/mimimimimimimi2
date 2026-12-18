@@ -28,6 +28,7 @@ import {
 import type { LoadedCharacter } from './ModelLoader';
 import type { ArenaMapData } from './maps/CrossroadShoppingDistrictMap';
 import { createArenaMap } from './maps/MapRegistry';
+import { SenseiNpc } from './SenseiNpc';
 
 export type SceneMode = 'title' | 'playing' | 'result';
 export type ResultRank = 'victory' | 'mediocre' | 'defeat';
@@ -168,6 +169,7 @@ export class ShooterScene {
   private playerAnchor = new THREE.Group();
   private activeCharacter: LoadedCharacter | null = null;
   private targetLockRing: THREE.Mesh;
+  private senseiNpc: SenseiNpc;
 
   // Cascade Endless Enemy Spawner (1 Weak1/sec -> 4 Weak1 = 1 Weak2 -> 4 Weak2 = 1 Weak3 -> 4 Weak3 = 1 random Elite)
   // Concurrent Field Caps: max 20 Weak / 5 Elite / 1 Boss
@@ -280,6 +282,10 @@ export class ShooterScene {
     this.targetLockRing.visible = false;
     this.scene.add(this.targetLockRing);
 
+    this.senseiNpc = new SenseiNpc();
+    this.senseiNpc.setVisible(false);
+    this.scene.add(this.senseiNpc.anchor);
+
     this.bindPointerControls();
     this.emitHudState();
   }
@@ -298,6 +304,8 @@ export class ShooterScene {
   destroy(): void {
     window.cancelAnimationFrame(this.rafId);
     this.clearAllEnemies();
+    this.scene.remove(this.senseiNpc.anchor);
+    this.senseiNpc.dispose();
     this.blobShadowGeo.dispose();
     this.blobShadowMat.dispose();
     this.tierRingGeo.dispose();
@@ -375,6 +383,7 @@ export class ShooterScene {
       this.clearAllInputs();
       this.clearProjectiles();
       this.clearAllEnemies();
+      this.senseiNpc.setVisible(false);
       this.targetLockRing.visible = false;
       this.phase = 'idle';
       this.playerAnchor.position.set(0, 0, 0);
@@ -387,6 +396,7 @@ export class ShooterScene {
       this.clearAllInputs();
       this.clearProjectiles();
       this.clearAllEnemies();
+      this.senseiNpc.setVisible(false);
       this.targetLockRing.visible = false;
       this.playerAnchor.position.set(0, 0, 0);
       this.playerAnchor.rotation.set(0, 0, 0);
@@ -458,9 +468,32 @@ export class ShooterScene {
 
     this.clearProjectiles();
     this.clearAllEnemies();
+    this.spawnSenseiForRun(run.playerSpawn.x, run.playerSpawn.z);
 
     this.enterPhase('idle');
     this.emitHudState();
+  }
+
+  private spawnSenseiForRun(originX: number, originZ: number): void {
+    const candidates = [
+      { x: originX + 3.4, z: originZ - 5.2 },
+      { x: originX - 3.4, z: originZ - 5.2 },
+      { x: originX + 5.0, z: originZ },
+      { x: originX, z: originZ - 6.0 },
+    ];
+    let spawnPos = { x: originX + 3.4, z: originZ - 5.2 };
+    for (const c of candidates) {
+      if (!this.collidesAt(c.x, c.z, 0.85)) {
+        spawnPos = c;
+        break;
+      }
+    }
+    const facePlayerYaw = this.yawFromTo(
+      new THREE.Vector3(spawnPos.x, 0, spawnPos.z),
+      new THREE.Vector3(originX, 0, originZ),
+    );
+    this.senseiNpc.resetAt(spawnPos.x, spawnPos.z, facePlayerYaw);
+    this.senseiNpc.setVisible(true);
   }
 
   getStateSnapshot(): ShooterStateSnapshot {
@@ -767,35 +800,63 @@ export class ShooterScene {
   }
 
   /**
+   * Returns true ONLY when there is no wall, cover, or street obstacle between two actors.
+   * Checks both muzzle/chest height (1.12 -> 1.05) and cover/waist height (0.75 -> 0.75)
+   * so low street covers (barriers, planters) and tall shop walls all block shooting.
+   */
+  private hasClearLineOfSight(fromPos: THREE.Vector3, toPos: THREE.Vector3): boolean {
+    const horizDist = Math.hypot(toPos.x - fromPos.x, toPos.z - fromPos.z);
+    if (horizDist <= 0.15) {
+      return true;
+    }
+
+    const highOrigin = new THREE.Vector3(fromPos.x, 1.12, fromPos.z);
+    const highTarget = new THREE.Vector3(toPos.x, 1.05, toPos.z);
+    const highDelta = highTarget.sub(highOrigin);
+    const highDist = highDelta.length();
+    if (highDist > 0.01) {
+      const highDir = highDelta.divideScalar(highDist);
+      if (this.intersectObstacleAlongRay(highOrigin, highDir, highDist) !== null) {
+        return false;
+      }
+    }
+
+    const coverOrigin = new THREE.Vector3(fromPos.x, 0.75, fromPos.z);
+    const coverTarget = new THREE.Vector3(toPos.x, 0.75, toPos.z);
+    const coverDelta = coverTarget.sub(coverOrigin);
+    const coverDist = coverDelta.length();
+    if (coverDist > 0.01) {
+      const coverDir = coverDelta.divideScalar(coverDist);
+      if (this.intersectObstacleAlongRay(coverOrigin, coverDir, coverDist) !== null) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  /**
    * Survivor-like Auto-Aim Priority:
    * Strictly prioritizes the CLOSEST alive enemy within Miyo's maxRange
-   * (preferring an unobstructed enemy over one hidden behind a street obstacle).
+   * that has an unobstructed line of sight (never locks onto enemies behind walls/covers/obstacles).
    */
   private findAutoAimTarget(): EnemyRuntime | null {
     const pPos = this.playerAnchor.position;
-    const muzzleOrigin = new THREE.Vector3(pPos.x, 1.16, pPos.z);
 
-    const inRange: { enemy: EnemyRuntime; dist: number; clearLos: boolean }[] = [];
+    let closestEnemy: EnemyRuntime | null = null;
+    let closestDist = Infinity;
 
     for (const e of this.enemies) {
       if (e.hp <= 0 || e.phase === 'death') continue;
       const dist = pPos.distanceTo(e.anchor.position);
-      if (dist > this.playerStats.maxRange) continue;
+      if (dist > this.playerStats.maxRange || dist >= closestDist) continue;
+      if (!this.hasClearLineOfSight(pPos, e.anchor.position)) continue;
 
-      const targetCenter = new THREE.Vector3(e.anchor.position.x, 1.0, e.anchor.position.z);
-      const dir = targetCenter.clone().sub(muzzleOrigin).normalize();
-      const segDist = muzzleOrigin.distanceTo(targetCenter);
-      const blocked = this.intersectObstacleAlongRay(muzzleOrigin, dir, segDist) !== null;
-      inRange.push({ enemy: e, dist, clearLos: !blocked });
+      closestDist = dist;
+      closestEnemy = e;
     }
 
-    if (inRange.length === 0) return null;
-
-    inRange.sort((a, b) => {
-      if (a.clearLos !== b.clearLos) return a.clearLos ? -1 : 1;
-      return a.dist - b.dist;
-    });
-    return inRange[0].enemy;
+    return closestEnemy;
   }
 
   private yawFromTo(from: THREE.Vector3, to: THREE.Vector3): number {
@@ -1094,7 +1155,8 @@ export class ShooterScene {
     const move = this.getCombinedMoveVector();
     const isMovingInput = move.mag > 0.1;
 
-    // 1. Update Wave Director, All Active Enemies & Enemy Projectiles
+    // 1. Update Sensei NPC, Wave Director, All Active Enemies & Enemy Projectiles
+    this.senseiNpc.update(dt, this.arenaMap);
     this.updateWaveAndEnemies(dt);
     this.updateEnemyBolts(dt);
 
@@ -1162,6 +1224,10 @@ export class ShooterScene {
         this.registerActivity();
         this.applyMovementOnly(move.x, move.y, move.mag * 0.55, dt);
       }
+      if (!autoTarget && this.shotsFiredInPhase === 0) {
+        this.enterPhase(isMovingInput ? 'move' : 'attack_end');
+        return;
+      }
       if (autoTarget) {
         const aimYaw = this.yawFromTo(this.playerAnchor.position, autoTarget.anchor.position);
         this.characterFacingYaw = this.lerpAngle(this.characterFacingYaw, aimYaw, Math.min(1, dt * 22));
@@ -1193,8 +1259,8 @@ export class ShooterScene {
           this.fireActualBullet(autoTarget);
         }
         if (this.sceneMode === 'playing') {
-          if (this.ammo <= 0) {
-            // Out of ammo -> exit shooting cleanly without auto-reloading
+          if (this.ammo <= 0 || !autoTarget) {
+            // Out of ammo or no unobstructed target -> exit shooting cleanly without auto-reloading
             this.enterPhase(isMovingInput ? 'move' : 'attack_end');
           } else {
             this.enterPhase('attack_delay');
@@ -1351,15 +1417,25 @@ export class ShooterScene {
   private fireActualBullet(preferredTarget: EnemyRuntime | null): void {
     if (this.ammo <= 0) return;
 
-    const target =
-      preferredTarget && preferredTarget.hp > 0 && preferredTarget.phase !== 'death'
-        ? preferredTarget
-        : this.findAutoAimTarget();
-
-    if (target) {
-      this.characterFacingYaw = this.yawFromTo(this.playerAnchor.position, target.anchor.position);
-      this.playerAnchor.rotation.y = this.characterFacingYaw;
+    const pPos = this.playerAnchor.position;
+    let target: EnemyRuntime | null = null;
+    if (
+      preferredTarget &&
+      preferredTarget.hp > 0 &&
+      preferredTarget.phase !== 'death' &&
+      pPos.distanceTo(preferredTarget.anchor.position) <= this.playerStats.maxRange + 0.6 &&
+      this.hasClearLineOfSight(pPos, preferredTarget.anchor.position)
+    ) {
+      target = preferredTarget;
+    } else {
+      target = this.findAutoAimTarget();
     }
+
+    // Never fire or waste ammo when no enemy has an unobstructed line of sight
+    if (!target) return;
+
+    this.characterFacingYaw = this.yawFromTo(pPos, target.anchor.position);
+    this.playerAnchor.rotation.y = this.characterFacingYaw;
 
     const prevAmmo = this.ammo;
     this.ammo = Math.max(0, this.ammo - 1);
@@ -1374,48 +1450,12 @@ export class ShooterScene {
       new THREE.Vector3(0, 1, 0),
       this.characterFacingYaw,
     );
-    const startPoint = this.playerAnchor.position.clone().add(muzzleOffset);
-
-    if (!target) {
-      const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(
-        new THREE.Vector3(0, 1, 0),
-        this.characterFacingYaw,
-      );
-      const endPoint = startPoint.clone().addScaledVector(forward, this.playerStats.maxRange);
-      this.spawnTracer(startPoint, endPoint, 0xffd27d);
-      return;
-    }
-
+    const startPoint = pPos.clone().add(muzzleOffset);
     const targetPoint = new THREE.Vector3(
       target.anchor.position.x,
       1.08,
       target.anchor.position.z,
     );
-    const losOrigin = new THREE.Vector3(
-      this.playerAnchor.position.x,
-      1.16,
-      this.playerAnchor.position.z,
-    );
-    const toTarget = targetPoint.clone().sub(losOrigin);
-    const dist = toTarget.length();
-    const dir = dist > 0.001 ? toTarget.clone().divideScalar(dist) : new THREE.Vector3(0, 0, -1);
-
-    if (dist > this.playerStats.maxRange + 0.6) {
-      const endPoint = startPoint.clone().addScaledVector(dir, this.playerStats.maxRange);
-      this.spawnTracer(startPoint, endPoint, 0xffd27d);
-      return;
-    }
-
-    // Check obstacle blocking only when target is not point-blank right beside Miyo
-    if (dist > 0.9) {
-      const obstacleHitDist = this.intersectObstacleAlongRay(losOrigin, dir, dist);
-      if (obstacleHitDist !== null) {
-        const endPoint = losOrigin.clone().addScaledVector(dir, obstacleHitDist);
-        this.spawnTracer(startPoint, endPoint, 0xffd27d);
-        this.callbacks.onCombatFeedback({ target: 'enemy', kind: 'cover_block', damage: 0 });
-        return;
-      }
-    }
 
     this.spawnTracer(startPoint, targetPoint, 0xffd27d);
     this.handleEnemyHit(target);
@@ -1531,7 +1571,7 @@ export class ShooterScene {
     // Flush any queued higher-tier cascade spawns (Elite -> Weak3 -> Weak2) first when slots are free
     this.flushPendingCascadeSpawns(counts);
 
-    // Weak1: 1 random Weak1 every 1.0s; every 4 Weak1 -> +1 Weak2 -> every 4 Weak2 -> +1 Weak3 -> every 4 Weak3 -> +1 random Elite
+    // Weak1: 1 random Weak1 every 2.0s; every 4 Weak1 -> +1 Weak2 -> every 4 Weak2 -> +1 Weak3 -> every 4 Weak3 -> +1 random Elite
     if (
       counts.weak < MAX_CONCURRENT_ENEMIES.weak &&
       this.pendingWeak2Spawns === 0 &&
@@ -1590,12 +1630,26 @@ export class ShooterScene {
       e.anchor.rotation.y = e.facingYaw;
       e.phaseTimer -= dt;
       if (e.phaseTimer <= 0) {
-        this.enterEnemyPhase(e, 'attack_ing');
+        if (
+          distToPlayer <= e.stats.maxRange + 0.6 &&
+          this.hasClearLineOfSight(e.anchor.position, this.playerAnchor.position)
+        ) {
+          this.enterEnemyPhase(e, 'attack_ing');
+        } else {
+          this.enterEnemyPhase(e, 'attack_end');
+        }
       }
       return;
     }
 
     if (e.phase === 'attack_ing') {
+      if (
+        e.shotsFiredInPhase === 0 &&
+        !this.hasClearLineOfSight(e.anchor.position, this.playerAnchor.position)
+      ) {
+        this.enterEnemyPhase(e, 'attack_end');
+        return;
+      }
       e.facingYaw = this.lerpAngle(e.facingYaw, yawToPlayer, Math.min(1, dt * 12));
       e.anchor.rotation.y = e.facingYaw;
       e.phaseTimer -= dt;
@@ -1717,16 +1771,18 @@ export class ShooterScene {
     }
 
     // Advance toward Miyo until within enemy maxRange (20 units)
-    if (distToPlayer > e.stats.maxRange - 1.2) {
-      const approachDist = Math.min(distToPlayer - 11.0, 9.5);
+    const hasLosToPlayer = this.hasClearLineOfSight(e.anchor.position, this.playerAnchor.position);
+    if (distToPlayer > e.stats.maxRange - 1.2 || !hasLosToPlayer) {
+      const approachDist = !hasLosToPlayer
+        ? Math.min(Math.max(3.5, distToPlayer * 0.55), 8.0)
+        : Math.min(distToPlayer - 11.0, 9.5);
       const dir = toPlayer.clone().normalize();
-      const lateral = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(
-        e.strafeSign * (1.2 + Math.random() * 1.6),
-      );
+      const lateralMag = !hasLosToPlayer ? 3.2 + Math.random() * 2.4 : 1.2 + Math.random() * 1.6;
+      const lateral = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(e.strafeSign * lateralMag);
       e.strafeSign *= -1;
       const goal = e.anchor.position
         .clone()
-        .addScaledVector(dir, Math.max(4.0, approachDist))
+        .addScaledVector(dir, Math.max(3.0, approachDist))
         .add(lateral);
       const b = this.arenaMap.bounds;
       goal.x = THREE.MathUtils.clamp(goal.x, b.minX + 2, b.maxX - 2);
@@ -1757,6 +1813,7 @@ export class ShooterScene {
 
   private fireEnemyBullet(e: EnemyRuntime): void {
     if (e.ammo <= 0) return;
+    if (!this.hasClearLineOfSight(e.anchor.position, this.playerAnchor.position)) return;
 
     e.ammo = Math.max(0, e.ammo - 1);
     this.callbacks.onEnemyShotFired();

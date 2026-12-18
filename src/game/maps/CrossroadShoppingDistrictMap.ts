@@ -131,7 +131,7 @@ export class SpatialObstacleGrid {
           );
           if (ray.intersectBox(box, hitPt)) {
             const d = origin.distanceTo(hitPt);
-            if (d > 0.25 && d < maxDist && (closest === null || d < closest)) {
+            if (d >= 0 && d < maxDist && (closest === null || d < closest)) {
               closest = d;
             }
           }

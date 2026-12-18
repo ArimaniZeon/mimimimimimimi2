@@ -101,3 +101,156 @@ if (fs.existsSync(icon512) && fs.existsSync(resDir)) {
   }
   console.log('[configure-android-project] Applied Miyo custom icons across Android mipmap directories.');
 }
+
+// 4. Configure true edge-to-edge immersive landscape fullscreen in styles.xml & MainActivity.java
+const stylesPath = path.join(resDir, 'values/styles.xml');
+if (fs.existsSync(stylesPath)) {
+  let stylesXml = fs.readFileSync(stylesPath, 'utf8');
+  if (!stylesXml.includes('android:windowFullscreen')) {
+    stylesXml = stylesXml.replace(
+      /(<style name="AppTheme\.NoActionBar"[^>]*>)/,
+      `$1
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">#0e1729</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>`,
+    );
+    fs.writeFileSync(stylesPath, stylesXml, 'utf8');
+    console.log('[configure-android-project] Enabled immersive fullscreen theme attributes in values/styles.xml');
+  }
+}
+
+const valuesV28Dir = path.join(resDir, 'values-v28');
+fs.mkdirSync(valuesV28Dir, { recursive: true });
+const stylesV28Path = path.join(valuesV28Dir, 'styles.xml');
+const stylesV28Xml = `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:background">@null</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">#0e1729</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>
+`;
+fs.writeFileSync(stylesV28Path, stylesV28Xml, 'utf8');
+console.log('[configure-android-project] Wrote values-v28/styles.xml with display cutout shortEdges support.');
+
+function findMainActivityJava(dir) {
+  if (!fs.existsSync(dir)) return null;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      const found = findMainActivityJava(full);
+      if (found) return found;
+    } else if (entry.name === 'MainActivity.java') {
+      return full;
+    }
+  }
+  return null;
+}
+
+const mainActivityPath = findMainActivityJava(path.join(ANDROID_DIR, 'app/src/main/java'));
+if (mainActivityPath) {
+  const existing = fs.readFileSync(mainActivityPath, 'utf8');
+  const pkgMatch = existing.match(/^package\s+([^;]+);/m);
+  const javaPackage = pkgMatch ? pkgMatch[1].trim() : 'io.github.arimanizeon.mimimimi2';
+
+  const patchedMainActivity = `package ${javaPackage};
+
+import android.graphics.Color;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.Window;
+import android.view.WindowManager;
+import android.webkit.WebView;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    private int lastCutoutLeftDp = 0;
+    private int lastCutoutRightDp = 0;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        applyImmersiveFullscreen();
+
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content), (view, windowInsets) -> {
+            Insets cutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout());
+            float density = getResources().getDisplayMetrics().density;
+            if (density <= 0f) density = 1f;
+            lastCutoutLeftDp = Math.round(cutout.left / density);
+            lastCutoutRightDp = Math.round(cutout.right / density);
+            injectCutoutCssVars();
+            return ViewCompat.onApplyWindowInsets(view, windowInsets);
+        });
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        applyImmersiveFullscreen();
+        getWindow().getDecorView().post(this::injectCutoutCssVars);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            applyImmersiveFullscreen();
+            injectCutoutCssVars();
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void applyImmersiveFullscreen() {
+        Window window = getWindow();
+        WindowCompat.setDecorFitsSystemWindows(window, false);
+        window.setStatusBarColor(Color.TRANSPARENT);
+        window.setNavigationBarColor(Color.TRANSPARENT);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.setStatusBarContrastEnforced(false);
+            window.setNavigationBarContrastEnforced(false);
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            WindowManager.LayoutParams lp = window.getAttributes();
+            lp.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            window.setAttributes(lp);
+        }
+
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
+        if (controller != null) {
+            controller.setSystemBarsBehavior(
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            );
+            controller.hide(WindowInsetsCompat.Type.systemBars());
+        }
+    }
+
+    private void injectCutoutCssVars() {
+        if (this.bridge == null) return;
+        WebView webView = this.bridge.getWebView();
+        if (webView == null) return;
+        final String js =
+            "document.documentElement.style.setProperty('--native-cutout-left','" + lastCutoutLeftDp + "px');" +
+            "document.documentElement.style.setProperty('--native-cutout-right','" + lastCutoutRightDp + "px');";
+        webView.post(() -> webView.evaluateJavascript(js, null));
+    }
+}
+`;
+  fs.writeFileSync(mainActivityPath, patchedMainActivity, 'utf8');
+  console.log(`[configure-android-project] Patched ${path.relative(ROOT, mainActivityPath)} for edge-to-edge immersive fullscreen & cutout insets.`);
+}

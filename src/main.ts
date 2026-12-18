@@ -307,6 +307,14 @@ async function bootstrap(): Promise<void> {
   const orientation = new OrientationManager();
   await orientation.init();
 
+  // On mobile web / PWA, enter immersive fullscreen on user gesture to remove top/bottom system bars
+  if (!Capacitor.isNativePlatform()) {
+    const requestMobileFullscreen = () => {
+      orientation.tryLockWebLandscape();
+    };
+    window.addEventListener('pointerdown', requestMobileFullscreen, { passive: true });
+  }
+
   // 3. Save UI Helper
   const refreshSaveUI = () => {
     const hasSave = saveManager.hasSaveData();
@@ -732,7 +740,11 @@ async function bootstrap(): Promise<void> {
   });
   if (Capacitor.isNativePlatform()) {
     CapacitorApp.addListener('appStateChange', ({ isActive }) => {
-      if (!isActive && inGameplay && !isPaused && !levelUpUpgradeActive) pauseGame();
+      if (isActive) {
+        void orientation.hideNativeSystemBars();
+      } else if (inGameplay && !isPaused && !levelUpUpgradeActive) {
+        pauseGame();
+      }
     }).catch(() => {});
   }
 

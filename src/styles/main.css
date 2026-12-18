@@ -28,15 +28,19 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
 
-  --cutout-left: max(var(--safe-left), 18px);
-  --cutout-right: max(var(--safe-right), 18px);
+  /* Native Android display-cutout insets injected by MainActivity when WebView env() reports 0px */
+  --native-cutout-left: 0px;
+  --native-cutout-right: 0px;
+
+  --cutout-left: max(calc(var(--safe-left) + 12px), calc(var(--native-cutout-left) + 12px), 18px);
+  --cutout-right: max(calc(var(--safe-right) + 12px), calc(var(--native-cutout-right) + 12px), 18px);
 }
 
 /* On coarse-pointer mobile landscape devices, guarantee generous side clearance for front cameras */
 @media (pointer: coarse) and (orientation: landscape) {
   :root {
-    --cutout-left: max(var(--safe-left), 34px);
-    --cutout-right: max(var(--safe-right), 34px);
+    --cutout-left: max(calc(var(--safe-left) + 12px), calc(var(--native-cutout-left) + 12px), 44px);
+    --cutout-right: max(calc(var(--safe-right) + 12px), calc(var(--native-cutout-right) + 12px), 44px);
   }
 }
 

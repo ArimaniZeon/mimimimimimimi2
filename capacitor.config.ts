@@ -11,11 +11,14 @@ const config: CapacitorConfig = {
     allowMixedContent: false,
     captureInput: true,
     webContentsDebuggingEnabled: true,
+    backgroundColor: '#0e1729',
+    adjustMarginsForEdgeToEdge: 'disable',
   },
   plugins: {
     StatusBar: {
       overlaysWebView: true,
       style: 'DARK',
+      backgroundColor: '#0e1729',
     },
     CapacitorUpdater: {
       autoUpdate: false,
