@@ -38,6 +38,9 @@ public/assets/models/characters/*.glb
 !public/assets/models/characters/Genryumon_Mob_(AR).glb
 !public/assets/models/characters/Genryumon_Mob_(HG).glb
 !public/assets/models/characters/Genryumon_Mob_(MG).glb
+!public/assets/models/characters/Hoshino.glb
+!public/assets/models/characters/Hoshino_(Battle).glb
+!public/assets/models/characters/Hoshino_(Terror).glb
 public/assets/models/characters/*.gltf
 public/assets/models/characters/*.bin
 public/assets/models/weapons/*.glb

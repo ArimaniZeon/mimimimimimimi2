@@ -174,6 +174,7 @@
     }
   },
   "changelog": {
+    "v2_5_0": "Added 3 Takanashi Hoshino forms (Elite2 Hoshino, Elite3 Hoshino Battle, Boss2 Hoshino Terror) with frame-accurate 5-shot firing during Terror's combined Normal_Attack_Start_Ing_End animation (1.923s, 2.72s, 3.02s, 3.43s, 4.43s); added Boss reinforcement cascade (every 4 Elites summons 1 random Boss); slowed Weak1 spawn interval from 3s to 5s.",
     "v2_4_3": "Slowed Weak1 enemy spawn interval from 2s to 3s; kept the Sensei NPC module intact while temporarily hiding Sensei from the battlefield.",
     "v2_4_2": "Fixed Android in-app OTA update download failure by generating and passing the required SHA-256 checksum for web-bundle.zip, disabling PWA Service Worker registration inside the native Android WebView to prevent stale caches after OTA reloads, and showing concise error details if an update fails.",
     "v2_4_1": "Removed top/bottom pink system bars in mobile landscape and enabled true fullscreen edge-to-edge 3D viewport while keeping left/right controls clear of the front camera cutout; cleaned up the Shots per Attack description; adjusted Weak1 enemy spawn interval from 1s to 2s.",
@@ -201,7 +202,10 @@
     "jtfMob": "JTF Mob",
     "genbuStoreMob": "Genbu Store Mob",
     "genryumonMob": "Genryumon Mob",
-    "shiroko": "Sunaookami Shiroko"
+    "shiroko": "Sunaookami Shiroko",
+    "hoshino": "Takanashi Hoshino",
+    "hoshinoBattle": "Takanashi Hoshino (Battle)",
+    "hoshinoTerror": "Takanashi Hoshino (Terror)"
   },
   "modal": {
     "aboutTitle": "About This Game"

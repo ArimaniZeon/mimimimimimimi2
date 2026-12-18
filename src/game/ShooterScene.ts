@@ -16,6 +16,7 @@ import {
   getActiveStudent,
   normalizeCanonicalName,
   pickEligibleEnemyForTier,
+  pickRandomEligibleBoss,
   pickRandomEligibleElite,
   type EnemyRosterEntry,
 } from '../core/CharacterRoster';
@@ -94,6 +95,7 @@ type ActionPhase =
   | 'attack_ing'
   | 'attack_delay'
   | 'attack_end'
+  | 'attack_combined'
   | 'reload'
   | 'standby'
   | 'death';
@@ -132,6 +134,11 @@ interface EnemyRuntime {
   phaseTimer: number;
   shotsPlannedInPhase: number;
   shotsFiredInPhase: number;
+  ammoConsumedInAttack: boolean;
+  combinedAttackClip: string | null;
+  combinedAttackFireTimes: readonly number[];
+  combinedAttackDuration: number;
+  combinedAttackTimeScale: number;
   decisionTimer: number;
   moveGoal: THREE.Vector3 | null;
   strafeSign: number;
@@ -173,7 +180,7 @@ export class ShooterScene {
   // Temporarily hide Sensei NPC from the battlefield while keeping SenseiNpc intact for future use
   private static readonly ENABLE_SENSEI_IN_BATTLE = false;
 
-  // Cascade Endless Enemy Spawner (1 Weak1/3s -> 4 Weak1 = 1 Weak2 -> 4 Weak2 = 1 Weak3 -> 4 Weak3 = 1 random Elite)
+  // Cascade Endless Enemy Spawner (1 Weak1/5s -> 4 Weak1 = 1 Weak2 -> 4 Weak2 = 1 Weak3 -> 4 Weak3 = 1 random Elite -> 4 Elite = 1 random Boss)
   // Concurrent Field Caps: max 20 Weak / 5 Elite / 1 Boss
   private activePlayerCanonicalName = getActiveStudent('miyo').canonicalName;
   private playerLevel = 0;
@@ -181,9 +188,11 @@ export class ShooterScene {
   private weak1SpawnedCount = 0;
   private weak2SpawnedCount = 0;
   private weak3SpawnedCount = 0;
+  private eliteSpawnedCount = 0;
   private pendingWeak2Spawns = 0;
   private pendingWeak3Spawns = 0;
   private pendingEliteSpawns = 0;
+  private pendingBossSpawns = 0;
   private nextEnemyUid = 1;
   private animFrameCounter = 0;
   private enemies: EnemyRuntime[] = [];
@@ -441,9 +450,11 @@ export class ShooterScene {
     this.weak1SpawnedCount = 0;
     this.weak2SpawnedCount = 0;
     this.weak3SpawnedCount = 0;
+    this.eliteSpawnedCount = 0;
     this.pendingWeak2Spawns = 0;
     this.pendingWeak3Spawns = 0;
     this.pendingEliteSpawns = 0;
+    this.pendingBossSpawns = 0;
 
     this.kills = Math.max(0, initial?.kills ?? 0);
     this.score = Math.max(0, initial?.score ?? 0);
@@ -759,6 +770,13 @@ export class ShooterScene {
     this.scene.add(anchor);
     anchor.updateMatrixWorld(true);
 
+    const detectedCombinedClip =
+      rosterEntry.combinedAttackClip ??
+      (character?.animator?.hasClip('Normal_Attack_Start_Ing_End') &&
+      !character.animator.hasClip('Normal_Attack_Start')
+        ? 'Normal_Attack_Start_Ing_End'
+        : null);
+
     const runtime: EnemyRuntime = {
       uid,
       tier: rosterEntry.tier,
@@ -779,6 +797,11 @@ export class ShooterScene {
       phaseTimer: 0,
       shotsPlannedInPhase: 1,
       shotsFiredInPhase: 0,
+      ammoConsumedInAttack: false,
+      combinedAttackClip: detectedCombinedClip,
+      combinedAttackFireTimes: rosterEntry.combinedAttackFireTimes,
+      combinedAttackDuration: 0,
+      combinedAttackTimeScale: 1.0,
       decisionTimer: 0.12 + Math.random() * 0.25,
       moveGoal: null,
       strafeSign: uid % 2 === 0 ? 1 : -1,
@@ -979,10 +1002,8 @@ export class ShooterScene {
   private enterEnemyPhase(e: EnemyRuntime, next: ActionPhase): void {
     e.phase = next;
     e.shotsFiredInPhase = 0;
-    e.shotsPlannedInPhase = Math.min(
-      Math.max(1, e.ammo),
-      Math.max(1, Math.floor(e.stats.shotsPerAttack)),
-    );
+    e.ammoConsumedInAttack = false;
+    e.shotsPlannedInPhase = Math.max(1, Math.floor(e.stats.shotsPerAttack));
     const anim = e.character?.animator;
     const spd = e.stats.speed;
 
@@ -1045,6 +1066,29 @@ export class ShooterScene {
             })
           : 0.45;
         break;
+
+      case 'attack_combined': {
+        // Single combined attack clip (e.g. Hoshino Terror's Normal_Attack_Start_Ing_End)
+        // Plays at natural 1.0x animation speed so scripted fire timestamps (1.923s, 2.72s, ...) align frame-accurately.
+        const clipName = e.combinedAttackClip || 'Normal_Attack_Start_Ing_End';
+        const timeScale = 1.0;
+        const duration = anim
+          ? anim.playClip(clipName, {
+              loop: false,
+              fadeSec: 0.1,
+              timeScale,
+              forceRestart: true,
+            })
+          : 6.5;
+        e.combinedAttackDuration = duration;
+        e.combinedAttackTimeScale = timeScale;
+        e.phaseTimer = duration;
+        e.shotsPlannedInPhase =
+          e.combinedAttackFireTimes.length > 0
+            ? e.combinedAttackFireTimes.length
+            : Math.max(1, Math.floor(e.stats.shotsPerAttack));
+        break;
+      }
 
       case 'reload':
         e.phaseTimer = anim
@@ -1501,7 +1545,23 @@ export class ShooterScene {
     while (progressed) {
       progressed = false;
 
-      // 1. Pending random Elite (pooled across Elite1..Elite3, excluding active Student)
+      // 0. Pending random Boss (pooled across Boss1..Boss3, excluding active Student; cap 1)
+      while (this.pendingBossSpawns > 0 && counts.boss < MAX_CONCURRENT_ENEMIES.boss) {
+        const bossEntry = pickRandomEligibleBoss(this.activePlayerCanonicalName);
+        if (!bossEntry) {
+          this.pendingBossSpawns = 0;
+          break;
+        }
+        if (this.spawnEnemyEntry(bossEntry, 'around', 28, 42)) {
+          this.pendingBossSpawns -= 1;
+          counts.boss += 1;
+          progressed = true;
+        } else {
+          break;
+        }
+      }
+
+      // 1. Pending random Elite (pooled across Elite1..Elite3, excluding active Student; every 4 Elite -> +1 random Boss)
       while (this.pendingEliteSpawns > 0 && counts.elite < MAX_CONCURRENT_ENEMIES.elite) {
         const eliteEntry = pickRandomEligibleElite(this.activePlayerCanonicalName);
         if (!eliteEntry) {
@@ -1511,6 +1571,11 @@ export class ShooterScene {
         if (this.spawnEnemyEntry(eliteEntry, 'around', 26, 40)) {
           this.pendingEliteSpawns -= 1;
           counts.elite += 1;
+          this.eliteSpawnedCount += 1;
+          if (this.eliteSpawnedCount >= CASCADE_SPAWN_CONFIG.elitePerBoss) {
+            this.eliteSpawnedCount -= CASCADE_SPAWN_CONFIG.elitePerBoss;
+            this.pendingBossSpawns += 1;
+          }
           progressed = true;
         } else {
           break;
@@ -1576,10 +1641,10 @@ export class ShooterScene {
 
     const counts = this.countAliveByCategory();
 
-    // Flush any queued higher-tier cascade spawns (Elite -> Weak3 -> Weak2) first when slots are free
+    // Flush any queued higher-tier cascade spawns (Boss -> Elite -> Weak3 -> Weak2) first when slots are free
     this.flushPendingCascadeSpawns(counts);
 
-    // Weak1: 1 random Weak1 every 3.0s; every 4 Weak1 -> +1 Weak2 -> every 4 Weak2 -> +1 Weak3 -> every 4 Weak3 -> +1 random Elite
+    // Weak1: 1 random Weak1 every 5.0s; every 4 Weak1 -> +1 Weak2 -> every 4 Weak2 -> +1 Weak3 -> every 4 Weak3 -> +1 random Elite -> every 4 Elite -> +1 random Boss
     if (
       counts.weak < MAX_CONCURRENT_ENEMIES.weak &&
       this.pendingWeak2Spawns === 0 &&
@@ -1650,6 +1715,43 @@ export class ShooterScene {
       return;
     }
 
+    if (e.phase === 'attack_combined') {
+      e.facingYaw = this.lerpAngle(e.facingYaw, yawToPlayer, Math.min(1, dt * 10));
+      e.anchor.rotation.y = e.facingYaw;
+      e.phaseTimer -= dt;
+
+      const elapsedClipSec = Math.max(
+        0,
+        (e.combinedAttackDuration - e.phaseTimer) * e.combinedAttackTimeScale,
+      );
+      while (e.shotsFiredInPhase < e.shotsPlannedInPhase) {
+        const fireTime =
+          e.combinedAttackFireTimes[e.shotsFiredInPhase] ??
+          this.computeScheduledShotTime(
+            e.shotsFiredInPhase,
+            e.shotsPlannedInPhase,
+            Math.max(0.5, e.combinedAttackDuration * e.combinedAttackTimeScale),
+            0.35,
+          );
+        if (elapsedClipSec >= fireTime) {
+          e.shotsFiredInPhase += 1;
+          this.fireEnemyBullet(e);
+        } else {
+          break;
+        }
+      }
+
+      if (e.phaseTimer <= 0) {
+        if (e.ammo <= 0) {
+          this.enterEnemyPhase(e, 'reload');
+        } else {
+          e.decisionTimer = 0.65 + Math.random() * 0.65;
+          this.enterEnemyPhase(e, 'idle');
+        }
+      }
+      return;
+    }
+
     if (e.phase === 'attack_ing') {
       if (
         e.shotsFiredInPhase === 0 &&
@@ -1662,10 +1764,10 @@ export class ShooterScene {
       e.anchor.rotation.y = e.facingYaw;
       e.phaseTimer -= dt;
 
-      // Fires all `shotsPerAttack` rounds densely inside Normal_Attack_Ing (e.g. Shiroko fires 1, 2, 3!)
+      // Fires all `shotsPerAttack` rounds densely inside Normal_Attack_Ing (e.g. Shiroko fires 3, Hoshino Battle fires 4!)
       const totalDur = ENEMY_ATTACK_ING_DURATION / e.stats.speed;
       const elapsedInPhase = Math.max(0, totalDur - e.phaseTimer);
-      while (e.shotsFiredInPhase < e.shotsPlannedInPhase && e.ammo > 0) {
+      while (e.shotsFiredInPhase < e.shotsPlannedInPhase) {
         const shotTime = this.computeScheduledShotTime(
           e.shotsFiredInPhase,
           e.shotsPlannedInPhase,
@@ -1681,7 +1783,7 @@ export class ShooterScene {
       }
 
       if (e.phaseTimer <= 0) {
-        while (e.shotsFiredInPhase < e.shotsPlannedInPhase && e.ammo > 0) {
+        while (e.shotsFiredInPhase < e.shotsPlannedInPhase) {
           e.shotsFiredInPhase += 1;
           this.fireEnemyBullet(e);
         }
@@ -1778,12 +1880,13 @@ export class ShooterScene {
       return;
     }
 
-    // Advance toward Miyo until within enemy maxRange (20 units)
+    // Advance toward Miyo until within enemy maxRange
     const hasLosToPlayer = this.hasClearLineOfSight(e.anchor.position, this.playerAnchor.position);
     if (distToPlayer > e.stats.maxRange - 1.2 || !hasLosToPlayer) {
+      const desiredEngageDist = Math.max(4.5, Math.min(11.0, e.stats.maxRange * 0.65));
       const approachDist = !hasLosToPlayer
         ? Math.min(Math.max(3.5, distToPlayer * 0.55), 8.0)
-        : Math.min(distToPlayer - 11.0, 9.5);
+        : Math.min(distToPlayer - desiredEngageDist, 9.5);
       const dir = toPlayer.clone().normalize();
       const lateralMag = !hasLosToPlayer ? 3.2 + Math.random() * 2.4 : 1.2 + Math.random() * 1.6;
       const lateral = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(e.strafeSign * lateralMag);
@@ -1815,15 +1918,23 @@ export class ShooterScene {
       return;
     }
 
-    // Execute one Normal_Attack_Start -> Normal_Attack_Ing (shotsPerAttack bullets) -> Delay -> End sequence
-    this.enterEnemyPhase(e, 'attack_start');
+    // Execute attack sequence: combined single-clip (e.g. Hoshino Terror) or standard Start -> Ing -> Delay -> End
+    if (e.combinedAttackClip) {
+      this.enterEnemyPhase(e, 'attack_combined');
+    } else {
+      this.enterEnemyPhase(e, 'attack_start');
+    }
   }
 
   private fireEnemyBullet(e: EnemyRuntime): void {
-    if (e.ammo <= 0) return;
+    if (!e.ammoConsumedInAttack && e.ammo <= 0) return;
     if (!this.hasClearLineOfSight(e.anchor.position, this.playerAnchor.position)) return;
 
-    e.ammo = Math.max(0, e.ammo - 1);
+    // Consume 1 magazine round per attack burst so multi-shot weapons (e.g. 3 ammo × 4-5 shots/attack) fire their full burst
+    if (!e.ammoConsumedInAttack) {
+      e.ammo = Math.max(0, e.ammo - 1);
+      e.ammoConsumedInAttack = true;
+    }
     this.callbacks.onEnemyShotFired();
 
     const muzzleOffset = new THREE.Vector3(0.22, 1.18, -0.45).applyAxisAngle(
@@ -1845,7 +1956,14 @@ export class ShooterScene {
     dir.y = THREE.MathUtils.clamp(dir.y + spreadPitch, -0.45, 0.45);
     dir.normalize();
 
-    const boltColor = e.modelId === 'shiroko' ? 0x5ce8ff : 0xff7fa3;
+    const boltColor =
+      e.modelId === 'shiroko'
+        ? 0x5ce8ff
+        : e.modelId === 'hoshino_terror'
+          ? 0xc85cff
+          : e.modelId === 'hoshino' || e.modelId === 'hoshino_battle'
+            ? 0xff9cd6
+            : 0xff7fa3;
     const boltGeo = new THREE.SphereGeometry(0.12, 8, 8);
     const boltMat = new THREE.MeshBasicMaterial({ color: boltColor });
     const mesh = new THREE.Mesh(boltGeo, boltMat);

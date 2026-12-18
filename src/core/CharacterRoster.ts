@@ -35,6 +35,10 @@ export interface EnemyRosterEntry {
   modelFile: string;
   modelPath: string;
   stats: CombatantStats;
+  /** Optional single-clip combined attack animation (e.g. Hoshino Terror's Normal_Attack_Start_Ing_End) */
+  combinedAttackClip: string | null;
+  /** Exact clip-local fire timestamps (in seconds) during combinedAttackClip */
+  combinedAttackFireTimes: readonly number[];
   xpReward: number;
   scoreReward: number;
   visualScale: number;
@@ -135,6 +139,8 @@ interface RawCharacterBlock {
   jaName: string;
   koName: string;
   modelFile: string;
+  combinedAttackClip: string | null;
+  combinedAttackFireTimes: number[];
   rawStats: Map<UpgradeStatKey, { section: StatSection; unit: '' | '%' | 'x' | 'u' | 'shots'; rawValue: string }>;
 }
 
@@ -176,6 +182,8 @@ function parseCharactersMarkdown(md: string): ParsedCharacterRoster {
         jaName: h2[1].trim(),
         koName: h2[1].trim(),
         modelFile: '',
+        combinedAttackClip: null,
+        combinedAttackFireTimes: [],
         rawStats: new Map(),
       };
       continue;
@@ -199,7 +207,21 @@ function parseCharactersMarkdown(md: string): ParsedCharacterRoster {
 
     // Bullet key：value
     const bullet = line.match(/^-\s*([^：:]+)[：:]\s*(.+)$/);
-    if (!bullet) continue;
+    if (!bullet) {
+      // Parse special combined attack animation notes (e.g. Hoshino Terror: Normal_Attack_Start_Ing_End with 1.923s, 2.72s, ...)
+      const combinedClipMatch = line.match(/\b([A-Za-z0-9_]*Normal_Attack_Start_Ing_End)\b/);
+      if (combinedClipMatch) {
+        currentBlock.combinedAttackClip = combinedClipMatch[1];
+        const timeMatches = [...line.matchAll(/(\d+(?:\.\d+)?)s\b/g)]
+          .map((m) => Number(m[1]))
+          .filter((n) => Number.isFinite(n) && n >= 0)
+          .sort((a, b) => a - b);
+        if (timeMatches.length > 0) {
+          currentBlock.combinedAttackFireTimes = timeMatches;
+        }
+      }
+      continue;
+    }
     const keyLabel = bullet[1].trim();
     const valStr = bullet[2].trim();
 
@@ -308,6 +330,8 @@ function parseCharactersMarkdown(md: string): ParsedCharacterRoster {
         modelFile: blk.modelFile,
         modelPath,
         stats,
+        combinedAttackClip: blk.combinedAttackClip,
+        combinedAttackFireTimes: blk.combinedAttackFireTimes,
         xpReward: meta.reward,
         scoreReward: meta.reward,
         visualScale: meta.visualScale,
@@ -392,6 +416,22 @@ export function pickRandomEligibleElite(
   const eliteTiers: readonly EnemyStrengthTier[] = ['Elite1', 'Elite2', 'Elite3'];
   const pool: EnemyRosterEntry[] = [];
   for (const tier of eliteTiers) {
+    pool.push(...getEligibleEnemiesForTier(tier, activePlayerCanonicalName));
+  }
+  if (pool.length === 0) return null;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+/**
+ * Picks a random eligible Boss enemy across Boss1..Boss3, excluding any entry
+ * whose canonical name matches the currently selected playable Student.
+ */
+export function pickRandomEligibleBoss(
+  activePlayerCanonicalName: string,
+): EnemyRosterEntry | null {
+  const bossTiers: readonly EnemyStrengthTier[] = ['Boss1', 'Boss2', 'Boss3'];
+  const pool: EnemyRosterEntry[] = [];
+  for (const tier of bossTiers) {
     pool.push(...getEligibleEnemiesForTier(tier, activePlayerCanonicalName));
   }
   if (pool.length === 0) return null;

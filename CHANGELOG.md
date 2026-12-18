@@ -4,6 +4,11 @@ Version format: **`Ver.X-Y-Z`** (`X` = Major update, `Y` = Minor feature update,
 
 ---
 
+## Ver.2-5-0 (2026-12-18) — Minor Update (3 Hoshino Forms, Boss Cascade Reinforcements & 5s Weak1 Cadence)
+- **Added 3 Takanashi Hoshino Forms from `Characters.md`**: Bundled and wired `Hoshino.glb` (`Elite2`), `Hoshino (Battle).glb` (`Elite3`, prefixed `01_`/`02_` clip resolution), and `Hoshino (Terror).glb` (`Boss2`) into `public/assets/models/characters/` and `manifest.json`.
+- **Combined Single-Clip Attack Support (`Normal_Attack_Start_Ing_End`)**: Parsed `Hoshino (Terror)`'s combined attack animation and exact fire timestamps (`1.923s, 2.72s, 3.02s, 3.43s, 4.43s`) directly from `Characters.md` so all 5 shots fire frame-accurately inside a single attack cycle, and updated enemy ammo accounting to consume 1 round per attack burst (so 3-round burst weapons fire all 4–5 shots per attack).
+- **Boss Reinforcement Cascade & Slower 5s Weak1 Cadence**: Extended the cascade spawner so every 4 `Weak3` summons 1 random `Elite` and every 4 `Elite` summons 1 random `Boss` (pooled across `Boss1..Boss3`, concurrent cap 1), while slowing the base `Weak1` spawn interval from `3.0s` to `5.0s`.
+
 ## Ver.2-4-3 (2026-12-18) — Slower Weak1 Spawn Cadence & Temporarily Hide Sensei NPC
 - **Slowed Weak1 Enemy Spawn Interval**: Adjusted `CASCADE_SPAWN_CONFIG.weak1IntervalSec` from `2.0s` to `3.0s` so enemy waves pace more comfortably.
 - **Temporarily Hid Sensei NPC From Battlefield**: Added `ENABLE_SENSEI_IN_BATTLE = false` in `ShooterScene` to keep the `SenseiNpc` module preserved while not deploying Sensei onto the battlefield for now.

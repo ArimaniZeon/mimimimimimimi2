@@ -14,6 +14,8 @@ export interface CascadeSpawnConfig {
   weak2PerWeak3: number;
   /** Cumulative Weak3 spawns needed to trigger 1 random Elite (pooled across Elite1..Elite3) */
   weak3PerElite: number;
+  /** Cumulative Elite spawns needed to trigger 1 random Boss (pooled across Boss1..Boss3) */
+  elitePerBoss: number;
 }
 
 export interface SurvivorRunDefinition {
@@ -30,14 +32,16 @@ export const CROSSROAD_SURVIVOR_RUN: SurvivorRunDefinition = {
 
 /**
  * Cascade Endless Enemy Spawning Rules:
- * - Weak1: 1 random Weak1 spawns every 3.0s
+ * - Weak1: 1 random Weak1 spawns every 5.0s
  * - Every 4 Weak1 spawned -> +1 random Weak2
  * - Every 4 Weak2 spawned -> +1 random Weak3
  * - Every 4 Weak3 spawned -> +1 random Elite (across Elite1..Elite3, excluding active Student)
+ * - Every 4 Elite spawned -> +1 random Boss (across Boss1..Boss3, excluding active Student)
  */
 export const CASCADE_SPAWN_CONFIG: CascadeSpawnConfig = {
-  weak1IntervalSec: 3.0,
+  weak1IntervalSec: 5.0,
   weak1PerWeak2: 4,
   weak2PerWeak3: 4,
   weak3PerElite: 4,
+  elitePerBoss: 4,
 };

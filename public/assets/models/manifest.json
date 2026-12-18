@@ -90,6 +90,33 @@
       "rotationY": 3.14159265,
       "sourceUrl": "https://github.com/lihaohong6/BlueArchiveModels",
       "credits": "lihaohong6 / kotonbu (BlueArchiveModels)"
+    },
+    {
+      "id": "hoshino",
+      "nameKey": "ui:characters.hoshino",
+      "modelPath": "./assets/models/characters/Hoshino.glb",
+      "targetHeight": 1.45,
+      "rotationY": 3.14159265,
+      "sourceUrl": "https://github.com/lihaohong6/BlueArchiveModels",
+      "credits": "lihaohong6 / kotonbu (BlueArchiveModels)"
+    },
+    {
+      "id": "hoshino_battle",
+      "nameKey": "ui:characters.hoshinoBattle",
+      "modelPath": "./assets/models/characters/Hoshino_(Battle).glb",
+      "targetHeight": 1.45,
+      "rotationY": 3.14159265,
+      "sourceUrl": "https://github.com/lihaohong6/BlueArchiveModels",
+      "credits": "lihaohong6 / kotonbu (BlueArchiveModels)"
+    },
+    {
+      "id": "hoshino_terror",
+      "nameKey": "ui:characters.hoshinoTerror",
+      "modelPath": "./assets/models/characters/Hoshino_(Terror).glb",
+      "targetHeight": 1.48,
+      "rotationY": 3.14159265,
+      "sourceUrl": "https://github.com/lihaohong6/BlueArchiveModels",
+      "credits": "lihaohong6 / kotonbu (BlueArchiveModels)"
     }
   ]
 }

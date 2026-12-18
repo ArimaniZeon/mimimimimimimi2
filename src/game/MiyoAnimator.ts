@@ -41,8 +41,23 @@ export class MiyoAnimator {
     return this.currentClipName;
   }
 
+  hasClip(clipName: string): boolean {
+    const lower = clipName.toLowerCase();
+    if (this.clipByName.has(clipName) || this.clipByLower.has(lower)) {
+      return true;
+    }
+    const suffix = `_${lower}`;
+    for (const k of this.clipByName.keys()) {
+      if (k.toLowerCase().endsWith(suffix)) return true;
+    }
+    return false;
+  }
+
   getClipDuration(clipName: string, fallback = 1.0): number {
-    const clip = this.clipByName.get(clipName) ?? this.clipByLower.get(clipName.toLowerCase());
+    const clip =
+      this.clipByName.get(clipName) ??
+      this.clipByLower.get(clipName.toLowerCase()) ??
+      this.findFallbackClip(clipName);
     return clip?.duration ?? fallback;
   }
 
@@ -127,10 +142,22 @@ export class MiyoAnimator {
 
   private findFallbackClip(requested: string): THREE.AnimationClip | undefined {
     const lower = requested.toLowerCase();
+    const suffix = `_${lower}`;
+    // 1. Prefer exact prefixed suffix match (e.g. "01_Normal_Attack_Ing" over "01_Normal_Attack_Ing_02")
+    for (const [k, clip] of this.clipByName.entries()) {
+      if (k.toLowerCase().endsWith(suffix)) return clip;
+    }
+    // 2. General substring match
     for (const [k, clip] of this.clipByName.entries()) {
       if (k.toLowerCase().includes(lower)) return clip;
     }
-    return this.clipByName.get('Normal_Idle') ?? this.clipByName.values().next().value;
+    // 3. Fallback to Idle (exact or prefixed like "01_Normal_Idle")
+    const exactIdle = this.clipByName.get('Normal_Idle');
+    if (exactIdle) return exactIdle;
+    for (const [k, clip] of this.clipByName.entries()) {
+      if (k.toLowerCase().endsWith('_normal_idle')) return clip;
+    }
+    return this.clipByName.values().next().value;
   }
 
   private setSkillPropsVisible(visible: boolean): void {
